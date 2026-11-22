@@ -349,8 +349,17 @@ body:has(.answer-input:focus) .tabbar { display: none; }
 
 .answer-form { display: grid; gap: 10px; margin-top: 16px; }
 
-.answer-actions,
-.button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.answer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.action-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+}
+
+.action-row svg { width: 18px; height: 18px; color: var(--ink-2); }
 
 .suggestion-chips {
   display: flex;

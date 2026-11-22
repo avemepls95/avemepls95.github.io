@@ -1,7 +1,7 @@
-import { h, hero, pluralFacts } from './dom.js';
+import { h, hero, icon, pluralFacts } from './dom.js';
 import { boxCounts } from '../core/leitner.js';
 import { createSession } from '../core/session.js';
-import { serializeBackup, parseBackup, backupFileName } from '../core/store.js';
+import { serializeBackup, serializeFacts, parseImport, applyImport, exportFileName } from '../core/store.js';
 
 export const BOXES = [
   { key: 'new', label: 'Новые', color: 'var(--box-new)' },
@@ -33,15 +33,24 @@ export function renderHome(root, ctx) {
     const file = fileInput.files[0];
     fileInput.value = '';
     if (!file) return;
-    const state = parseBackup(await file.text());
-    if (!state) {
-      alert('Это не файл выгрузки «Эрудита по странам».');
+    const parsed = parseImport(await file.text());
+    if (!parsed) {
+      alert('Это не файл «Эрудита по странам».');
       return;
     }
-    if (!confirm('Текущие данные заменятся данными из файла. Продолжить?')) return;
-    ctx.update(state);
+    const question = parsed.kind === 'facts'
+      ? 'Список фактов заменится списком из файла, прогресс сохранится. Продолжить?'
+      : 'Все данные заменятся данными из резервной копии. Продолжить?';
+    if (!confirm(question)) return;
+    ctx.update(applyImport(ctx.state, parsed));
     ctx.rerender();
   });
+
+  const exportAs = kind => {
+    const now = Date.now();
+    const text = kind === 'facts' ? serializeFacts(ctx.state, now) : serializeBackup(ctx.state, now);
+    shareFile(text, exportFileName(kind, new Date(now)));
+  };
 
   root.replaceChildren(
     hero('Эрудит по странам'),
@@ -63,16 +72,22 @@ export function renderHome(root, ctx) {
         h('button', { class: 'btn btn-primary', type: 'button', onClick: start, disabled: facts.length === 0 }, 'Начать тест'),
         facts.length === 0 ? h('p', { class: 'field-hint' }, 'Фактов нет. Добавьте их на экране «Факты».') : null),
       h('h2', null, 'Данные'),
-      h('div', { class: 'button-row' },
-        h('button', { class: 'btn btn-secondary', type: 'button', onClick: () => exportData(ctx.state) }, 'Выгрузить'),
-        h('button', { class: 'btn btn-secondary', type: 'button', onClick: () => fileInput.click() }, 'Загрузить')),
+      h('div', { class: 'group' },
+        actionRow('Резервная копия', () => exportAs('backup')),
+        actionRow('Поделиться фактами', () => exportAs('facts')),
+        actionRow('Загрузить из файла', () => fileInput.click())),
       fileInput),
   );
 }
 
-function exportData(state) {
-  const now = Date.now();
-  const file = new File([serializeBackup(state, now)], backupFileName(new Date(now)), { type: 'application/json' });
+function actionRow(label, onClick) {
+  return h('button', { class: 'row action-row', type: 'button', onClick },
+    h('span', { class: 'row-label' }, label),
+    icon('chevron'));
+}
+
+function shareFile(text, name) {
+  const file = new File([text], name, { type: 'application/json' });
   // Меню «Поделиться» на iPhone позволяет сохранить файл в «Файлы» или отправить его.
   if (navigator.canShare?.({ files: [file] })) {
     navigator.share({ files: [file] }).catch(() => {});
