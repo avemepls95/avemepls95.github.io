@@ -1,4 +1,4 @@
-// Мои блюда: списки с архивом и без, поиск по названию и занятое название порции.
+// Мои блюда: списки с архивом и без, поиск по названию, занятое название порции и свободное название.
 // dishes: { id: { n название, t состав, p порцией, w вес готового блюда, a момент архива (ISO) } }.
 (function (root) {
   "use strict";
@@ -34,7 +34,14 @@
     return Object.keys(dishes).find((id) => id !== exceptId && dishes[id].p && keyOf(dishes[id].n) === key);
   }
 
-  const api = { isArchived, listed, archived, choices, byName, portionOwner };
+  // Название, которого нет среди блюд, в том числе в архиве: «Торт», потом «Торт 2», «Торт 3».
+  function freeName(dishes, name) {
+    let candidate = name;
+    for (let n = 2; byName(dishes, candidate); n++) candidate = `${name} ${n}`;
+    return candidate;
+  }
+
+  const api = { isArchived, listed, archived, choices, byName, portionOwner, freeName };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.DISHES = api;
 })(typeof window !== "undefined" ? window : globalThis);

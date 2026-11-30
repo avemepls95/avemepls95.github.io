@@ -5,6 +5,7 @@
   const FOODS = window.FOODS;
   const BACKUP = window.BACKUP;
   const DISK = window.DISK;
+  const MEALS = window.MEALS;
   const EDITS_KEY = "np.v1.edits";
   const WEIGHTS_KEY = "np.v1.weights";
   const KCAL_KEY = "np.v1.kcal";
@@ -77,8 +78,9 @@
   const DISK_DELAY = 5000;
 
   // Правка приёма пищи: { t: текст, f: откуда переехал при обмене, mode: "kcal" у блюда из плана с граммовкой
-  // из плана («Менять ккал»), n: название моего блюда, at: время добавленного приёма пищи }.
-  const edits = Object.fromEntries(Object.entries(load(EDITS_KEY)).filter(([, e]) => typeof e?.t === "string"));
+  // из плана («Менять ккал»), n: название моего блюда, at: время добавленного приёма пищи, d: блюда после первого
+  // [{ t, mode?, n? }] }. t, mode и n относятся к первому блюду.
+  const edits = Object.fromEntries(Object.entries(load(EDITS_KEY)).filter(([, e]) => typeof e?.t === "string").map(([key, e]) => [key, MEALS.readEdit(e)]));
   const weights = load(WEIGHTS_KEY);
   // Мои блюда: { id: { n: название, t: состав без кода, ккал и кофе, p: true у блюда, которое встаёт
   // в приём пищи порцией, w: вес готового блюда в граммах, если его вписали, a: момент, когда блюдо убрали
@@ -123,6 +125,8 @@
   for (const group of PLAN.recipes.groups) for (const item of group.items) recipes.set(item.code, item);
   const mealCodes = [...recipes.values()].filter((r) => !r.code.startsWith("SA"));
   const planTexts = new Set(PLAN.texts);
+  // Блюдо плана вторым и дальше в приёме пищи хранится без кофе, потому что кофе приёма пищи стоит в первом блюде.
+  const planDishTexts = new Set(PLAN.texts.map((t) => dishText(splitHead(t).code, "")).filter(Boolean));
 
   const meals = new Map();
   const days = [];
@@ -191,8 +195,10 @@
   }
 
   const current = (meal) => (edits[meal.key] ? edits[meal.key].t : meal.text);
-  // Блюдо, переехавшее при обмене без изменений, показывается как блюдо плана.
-  const isPlain = (meal) => !edits[meal.key] || planTexts.has(edits[meal.key].t);
+  // Блюдо i приёма пищи с правкой edit стоит как в плане. Блюдо, переехавшее при обмене без изменений,
+  // показывается как блюдо плана.
+  const plainAt = (edit, i) => !edit || (i ? planDishTexts : planTexts).has(MEALS.dishesOf(edit)[i].t);
+  const isPlain = (meal) => plainAt(edits[meal.key], 0) && !edits[meal.key]?.d;
 
   // Текст приёма пищи: «B1 · ≈340 ккал. состав». Код и ккал в начале необязательны.
   function splitHead(text) {
@@ -261,10 +267,20 @@
   // В тексте плана и правки ккал записаны без кофе, ккал кофе прибавляются по его молоку.
   // Удалённые к этому дню продукты уходят из состава вместе с их ккал, переименованные идут под новым названием.
   // Порции моих блюд держат ккал приёма пищи, их граммовка следует за ккал на 100 г блюда.
+  // dishes: каждое блюдо приёма пищи, text у нескольких блюд через « + », kcal их сумма.
   function shownOf(meal, edit = edits[meal.key], table = kcalTable(meal.day.iso)) {
-    const text = edit ? edit.t : meal.text;
+    const first = dishShown(meal, edit, table, true);
+    if (!edit?.d) return { ...first, dishes: [first] };
+    const dishes = [first, ...edit.d.map((dish) => dishShown(meal, dish, table, false))];
+    return { text: MEALS.joinTexts(dishes.map((d) => d.text)), kcal: dishes.reduce((sum, d) => sum + d.kcal, 0), dishes };
+  }
+
+  // Одно блюдо приёма пищи по правилам shownOf. entry: { t, mode? } блюда, null для блюда из плана.
+  // first: первое блюдо, у него без числа в тексте ккал как в плане, у остальных 0.
+  function dishShown(meal, entry, table, first) {
+    const text = entry ? entry.t : meal.text;
     if (!text.trim()) return { text: "", kcal: 0 };
-    const keepKcal = (!edit || planTexts.has(edit.t)) && edit?.mode !== "kcal";
+    const keepKcal = (!entry || (first ? planTexts : planDishTexts).has(entry.t)) && entry?.mode !== "kcal";
     const { code, kcal, rest } = splitHead(text);
     const parts = FOODS.parseBody(rest);
     const adapted = FOODS.adapt(parts, table, defaultKcal, keepKcal, droppedIn(table));
@@ -273,7 +289,7 @@
     const qtys = portions ? FOODS.followPortions(parts, adapted.qtys, total(kcal), editorTable(meal.day.iso, table)) : adapted.qtys;
     return {
       text: compose(code, kcal == null ? "" : String(total(kcal)), FOODS.compose(parts, qtys, nameOf)),
-      kcal: total(kcal ?? (splitHead(meal.text).kcal || 0)),
+      kcal: total(kcal ?? (first ? splitHead(meal.text).kcal || 0 : 0)),
     };
   }
 
@@ -454,9 +470,26 @@
   // Кофе стоит под составом отдельной плашкой, чтобы было видно, сколько молока.
   const coffeeHtml = (c) => `<span class="coffee">${icon("i-cup")}<span>кофе + <b>${esc(c.ml)}\xa0мл</b> молока${c.fat ? ` ${esc(c.fat)}%` : ""}</span></span>`;
 
+  // Строки приёма пищи из нескольких блюд: метка блюда, состав и ккал блюда, его название и кофе. Метка у блюда
+  // плана его код, у моего блюда продуктами название, у порции и своего состава метки нет.
+  function dishLines(edit, shown) {
+    return MEALS.dishesOf(edit).flatMap((dish, i) => {
+      const text = shown.dishes[i].text;
+      if (!text) return [];
+      const plain = plainAt(edit, i);
+      const p = parse(text, plain);
+      const recipe = p.code && recipes.get(p.code);
+      const own = !p.code && dish.n && !itemsOf(p.body).some(({ item }) => isPortionItem(item));
+      const label = p.code ? `<span class="m-sku">${esc(p.code)}</span> ` : own ? `<span class="m-sku m-own">${esc(dish.n)}</span> ` : "";
+      const kcal = p.kcal != null ? ` <span class="m-dkcal">${p.kcal}\xa0ккал</span>` : "";
+      return [{ html: label + nbspUnits(esc(p.body)) + kcal, name: plain && recipe ? recipe.name : dish.n || p.body, coffee: p.coffee }];
+    });
+  }
+
   function mealHtml(meal) {
     const edit = edits[meal.key];
     const shown = shownOf(meal);
+    const multi = shown.dishes.length > 1;
     const text = shown.text;
     const empty = !text.trim();
     const plain = isPlain(meal);
@@ -472,18 +505,27 @@
     // Новый приём пищи пуст, пока его не сохранили.
     // Из состава могли уйти все продукты, если их удалили.
     const gone = current(meal).trim() ? "продукты удалены" : meal.added ? "новый приём пищи" : "убрано";
-    let body = p.code ? `<span class="m-sku">${esc(p.code)}</span> ` : "";
-    body += empty ? `<span class="m-empty">${gone}</span>` : nbspUnits(esc(p.body));
     const source = edit?.f && meals.get(edit.f);
-    if (edit && !empty) body += `<span class="m-from">${meal.added ? "добавлено" : source ? `из ${esc(dayShort(source.day))}` : "правка"}</span>`;
-    const name = empty ? gone : plain && recipe ? recipe.name : edit?.n || p.body;
+    const from = edit && !empty ? `<span class="m-from">${meal.added ? "добавлено" : source ? `из ${esc(dayShort(source.day))}` : "правка"}</span>` : "";
+    let body = p.code ? `<span class="m-sku">${esc(p.code)}</span> ` : "";
+    body += (empty ? `<span class="m-empty">${gone}</span>` : nbspUnits(esc(p.body))) + from;
+    let name = empty ? gone : plain && recipe ? recipe.name : edit?.n || p.body;
+    let { coffee } = p;
+    // Пометка правки стоит один раз, в конце последнего блюда.
+    if (multi) {
+      const lines = dishLines(edit, shown);
+      body = lines.map((line, i) => `<span class="m-dish">${line.html}${i === lines.length - 1 ? from : ""}</span>`).join("");
+      name = lines.map((line) => line.name).join(" + ");
+      coffee = lines.flatMap((line) => line.coffee);
+    }
 
     let price = "";
     const plan = edit && splitHead(meal.text).kcal != null ? shownOf(meal, null).kcal : null;
     if (plan != null && shown.kcal !== plan) {
       price += `<s class="m-was"><span class="visually-hidden">в плане </span>${plan}</s>`;
     }
-    if (p.kcal != null && !empty) price += `<b>${p.kcal}</b><span class="visually-hidden"> ккал</span>`;
+    const kcal = multi ? shown.kcal : p.kcal;
+    if (kcal != null && !empty) price += `<b>${kcal}</b><span class="visually-hidden"> ккал</span>`;
     if (price) price = `<span class="m-kcal">${price}</span>`;
 
     // Строка смахивается влево поверх полосы «Убрать». Кнопка копирования лежит поверх строки под числом ккал,
@@ -493,7 +535,7 @@
     return `<li class="${cls.join(" ")}" data-key="${esc(meal.key)}">
       ${strip}<button class="meal-row" type="button" aria-expanded="false">
         <span class="m-time"><span>${esc(t1)}</span>${t2 ? `<span class="alt">${esc(t2)}</span>` : ""}</span>
-        <span class="m-text"><span class="m-body">${body}</span><span class="m-name">${esc(name)}</span><span class="m-extra">${p.coffee.map(coffeeHtml).join("")}</span></span>
+        <span class="m-text"><span class="m-body">${body}</span><span class="m-name">${esc(name)}</span><span class="m-extra">${coffee.map(coffeeHtml).join("")}</span></span>
         <span class="m-price">${price}${empty ? "" : `<span class="m-copy-space${price ? "" : " is-tall"}"></span>`}</span>
       </button>${copy}
     </li>`;
@@ -555,14 +597,16 @@
   function panelHtml(meal) {
     const edit = edits[meal.key];
     const text = current(meal);
-    const p = parse(text, isPlain(meal));
-    const recipe = p.code && recipes.get(p.code);
-    const title = recipe ? recipe.name : edit?.n;
     const parts = [];
-    if (title) parts.push(`<p class="p-title">${esc(title)}</p>`);
-    if (p.note) parts.push(`<p class="p-note">${esc(p.note)}</p>`);
-    // У S4 и F4 шаг рецепта повторяет пояснение из плана.
-    if (recipe) for (const step of recipe.steps) if (step !== p.note) parts.push(`<p>${esc(step)}</p>`);
+    (edit ? MEALS.dishesOf(edit) : [{ t: meal.text }]).forEach((dish, i) => {
+      const p = parse(dish.t, plainAt(edit, i));
+      const recipe = p.code && recipes.get(p.code);
+      const title = recipe ? recipe.name : dish.n;
+      if (title) parts.push(`<p class="p-title">${esc(title)}</p>`);
+      if (p.note) parts.push(`<p class="p-note">${esc(p.note)}</p>`);
+      // У S4 и F4 шаг рецепта повторяет пояснение из плана.
+      if (recipe) for (const step of recipe.steps) if (step !== p.note) parts.push(`<p>${esc(step)}</p>`);
+    });
     const plan = planDefault(meal).text;
     if (!meal.added && (edit || shownOf(meal).text !== plan)) parts.push(`<p class="p-orig"><b>В плане</b>${esc(plan)}</p>`);
     const actions = [`<button class="btn" type="button" data-act="edit">Изменить</button>`];
@@ -583,11 +627,12 @@
   }
 
   // Блюдо из плана в режиме переключателя: "grams" с граммовкой под свою калорийность, "kcal" с граммовкой из плана.
-  const planView = (meal, plan, mode) => shownOf(meal, mode === "kcal" ? { t: plan, mode } : { t: plan });
+  // first: блюдо первое в приёме пищи, см. dishShown.
+  const planView = (meal, plan, mode, first = true) => dishShown(meal, mode === "kcal" ? { t: plan, mode } : { t: plan }, kcalTable(meal.day.iso), first);
   const modeOf = (meal) => (edits[meal.key]?.mode === "kcal" ? "kcal" : "grams");
 
-  // У убранного приёма пищи редактор открывается с блюдом из плана.
-  const editSource = (meal) => (current(meal).trim() ? shownOf(meal).text : planView(meal, planOf(meal), "grams").text);
+  // Первое блюдо в редакторе. У убранного приёма пищи редактор открывается с блюдом из плана.
+  const editSource = (meal) => (current(meal).trim() ? shownOf(meal).dishes[0].text : planView(meal, planOf(meal), "grams").text);
 
   // Переключатель «Менять граммовку / Менять ккал» у блюда из плана plan, если своя калорийность
   // меняет граммовку его продуктов. Пустая строка, если не меняет.
@@ -647,26 +692,42 @@
       </div>`;
   }
 
-  function editorHtml(meal) {
+  // Источник блока редактора: { text: блюдо в редакторе, plan: блюдо плана, от которого оно считается,
+  // mode: режим переключателя, n: моё блюдо, plain: блюдо стоит как в плане, from: пометка обмена,
+  // fresh: новый блок, ккал которого набираются из добавленных продуктов }.
+  const FRESH_BLOCK = { text: "", plan: "", mode: "grams", plain: false, fresh: true };
+
+  function blockSources(meal) {
     const edit = edits[meal.key];
-    const { code, kcal, rest } = splitHead(editSource(meal));
-    const dishId = !code && edit?.n ? dishByName(edit.n) : undefined;
-    const fresh = meal.added && !edit;
-    const modes = isPlain(meal) || !current(meal).trim() ? modesHtml(meal, planOf(meal), modeOf(meal)) : "";
-    return `<div class="meal-panel editor">
+    const first = { text: editSource(meal), plan: planOf(meal), mode: modeOf(meal), n: edit?.n, plain: plainAt(edit, 0) || !current(meal).trim(), from: edit?.f };
+    if (!edit?.d) return [first];
+    const shown = shownOf(meal).dishes;
+    return [first, ...edit.d.map((dish, i) => {
+      const plain = planDishTexts.has(dish.t);
+      return { text: shown[i + 1].text, plan: plain ? dish.t : dishText(splitHead(dish.t).code, "") || "", mode: dish.mode === "kcal" ? "kcal" : "grams", n: dish.n, plain };
+    })];
+  }
+
+  // Сквозной номер для id поля состава блока.
+  let blockSeq = 0;
+
+  function blockHtml(meal, src) {
+    const { code, kcal, rest } = splitHead(src.text);
+    const dishId = !code && src.n ? dishByName(src.n) : undefined;
+    const modes = src.plain && src.plan ? modesHtml(meal, src.plan, src.mode) : "";
+    const id = `comp-${meal.key}-${++blockSeq}`;
+    return `<div class="ed-block">
       <div class="ed-fields">
         <label class="ed-field ed-code">Блюдо<select name="code">${codeOptions(code, dishId)}</select></label>
         <label class="ed-field">Ккал<input name="kcal" value="${kcal ?? ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done"></label>
       </div>
-      ${meal.added ? `<div class="ed-fields"><label class="ed-field ed-time">Время<input type="time" name="time" value="${esc(timeValue(meal.time))}"></label></div>` : ""}
-      <p class="ed-day" aria-live="polite"></p>
       <div class="ed-mode"${modes ? "" : " hidden"}>${modes}</div>
       <ul class="ed-items" aria-label="Количество продуктов"></ul>
       <p class="ed-hint">Смахните продукт влево, чтобы убрать его.</p>
       ${addFormHtml()}
       <div class="ed-missing" hidden></div>
-      <label class="ed-label" for="comp-${esc(meal.key)}">Состав</label>
-      <textarea id="comp-${esc(meal.key)}" name="comp" rows="3" enterkeyhint="done">${esc(rest)}</textarea>
+      <label class="ed-label" for="${esc(id)}">Состав</label>
+      <textarea id="${esc(id)}" name="comp" rows="3" enterkeyhint="done">${esc(rest)}</textarea>
       <div class="ed-keep" hidden>
         <label class="ed-field">Название блюда<input name="keep-name" autocomplete="off" enterkeyhint="done" maxlength="60"></label>
         <div class="p-actions">
@@ -674,64 +735,111 @@
           <button class="btn" type="button" data-keep="cancel">Отмена</button>
         </div>
       </div>
-      <div class="p-actions">
-        <button class="btn primary" type="button" data-act="save">${fresh ? "Добавить" : "Сохранить"}</button>
-        <button class="btn" type="button" data-act="cancel">Отмена</button>
+      <div class="p-actions ed-block-acts">
         <button class="btn" type="button" data-keep="open">В мои блюда</button>
+        <button class="btn" type="button" data-block="remove" hidden>Убрать блюдо</button>
       </div>
     </div>`;
   }
 
-  // Моё блюдо, выбранное в поле «Блюдо» редактора li.
+  function editorHtml(meal) {
+    const fresh = meal.added && !edits[meal.key];
+    return `<div class="meal-panel editor">
+      ${meal.added ? `<div class="ed-fields"><label class="ed-field ed-time">Время<input type="time" name="time" value="${esc(timeValue(meal.time))}"></label></div>` : ""}
+      <p class="ed-day" aria-live="polite"></p>
+      <div class="ed-blocks">${blockSources(meal).map((src) => blockHtml(meal, src)).join("")}</div>
+      <button class="btn ed-more" type="button" data-block="add">${icon("i-plus")}Добавить блюдо</button>
+      <div class="p-actions">
+        <button class="btn primary" type="button" data-act="save">${fresh ? "Добавить" : "Сохранить"}</button>
+        <button class="btn" type="button" data-act="cancel">Отмена</button>
+      </div>
+    </div>`;
+  }
+
+  // Моё блюдо, выбранное в поле «Блюдо» блока li.
   function pickedDish(li) {
     const picked = $("[name=code]", li).value;
     return picked.startsWith("dish:") ? myDishes[picked.slice(5)] : null;
   }
 
-  // Правка, которую сохранит редактор. Если код, ккал и состав совпали с блюдом из плана,
-  // приём пищи остаётся блюдом из плана, с граммовкой под свою калорийность или из плана («Менять ккал»).
-  function editorEntry(li) {
-    const meal = meals.get(ed.key);
-    const picked = $("[name=code]", li).value;
-    const dish = pickedDish(li);
-    const entry = planEntry(meal, dish ? "" : picked, $("[name=kcal]", li).value.replace(/\D/g, ""), $("[name=comp]", li).value);
-    if (dish) entry.n = dish.n;
-    const time = $("[name=time]", li);
+  // Правка, которую сохранит редактор приёма пищи. Блоки без продуктов уходят, их кофе вместе со своими ккал
+  // переходит в первый оставшийся блок, как при «Убрать блюдо».
+  function editorEntry() {
+    const meal = meals.get(mealEd.key);
+    const drafts = mealEd.blocks.map((block) => {
+      const dish = pickedDish(block.li);
+      const code = dish ? "" : $("[name=code]", block.li).value;
+      return { code, kcal: $("[name=kcal]", block.li).value.replace(/\D/g, ""), comp: $("[name=comp]", block.li).value, plan: block.plan, mode: block.mode, n: dish?.n };
+    });
+    const { kept, coffee } = MEALS.compact(drafts.map((draft) => draft.comp));
+    if (coffee) {
+      const first = drafts[kept[0]];
+      const extra = Math.round(FOODS.delta([], itemsOf(coffee), editorTable(meal.day.iso)).kcal);
+      drafts[kept[0]] = { ...first, comp: MEALS.withCoffee(first.comp, coffee), kcal: first.kcal && String(Number(first.kcal) + extra), plan: withPlanCoffee(first.plan, coffee) };
+    }
+    const dishes = kept.map((i, j) => ({ ...planEntry(meal, drafts[i], j === 0), n: drafts[i].n }));
+    const entry = MEALS.entryOf(dishes);
+    if (kept[0] === 0 && mealEd.blocks[0].from) entry.f = mealEd.blocks[0].from;
+    const time = $("[name=time]", mealEd.li);
     if (time) entry.at = readTime(time.value) || meal.time;
     return entry;
   }
 
-  function planEntry(meal, code, kcal, comp) {
+  // Блюдо блока по черновику draft. Если код, ккал и состав совпали с блюдом из плана, блюдо остаётся блюдом
+  // из плана, с граммовкой под свою калорийность или из плана («Менять ккал»). first: блюдо первое в приёме пищи.
+  function planEntry(meal, { code, kcal, comp, plan, mode }, first) {
     const text = compose(code, kcal, comp);
-    const grams = planView(meal, ed.plan, "grams").text;
-    const plan = planView(meal, ed.plan, "kcal").text;
-    if (text === grams && (ed.mode === "grams" || text !== plan)) return { t: ed.plan };
-    if (text === plan) return { t: ed.plan, mode: "kcal" };
+    const grams = planView(meal, plan, "grams", first).text;
+    const view = planView(meal, plan, "kcal", first).text;
+    if (text === grams && (mode === "grams" || text !== view)) return { t: plan };
+    if (text === view) return { t: plan, mode: "kcal" };
     const { extra } = FOODS.adapt(FOODS.parseBody(comp), kcalTable(meal.day.iso), defaultKcal, false);
     return { t: compose(code, kcal && String(Number(kcal) - Math.round(extra)), comp) };
   }
 
+  // Блюдо плана plan с кофе приёма пищи, если такой текст есть в плане (у завтраков и обедов). Иначе plan.
+  const withPlanCoffee = (plan, coffee) => (planTexts.has(MEALS.withCoffee(plan, coffee)) ? MEALS.withCoffee(plan, coffee) : plan);
+
   /* Количество продуктов в редакторе */
 
-  // Открытый редактор приёма пищи или моего блюда (dish): части состава, новое количество по номеру части,
-  // точка отсчёта для пересчёта ккал (sum: ккал посчитаны суммой продуктов), день для калорийности,
-  // блюдо из плана и режим переключателя.
+  // Открытый редактор приёма пищи: строка приёма пищи li, блоки блюд по порядку, правка на момент открытия (initial).
+  let mealEd = null;
+  // Блок блюда, в котором идёт правка, или открытый редактор моего блюда (dish): части состава, новое количество
+  // по номеру части, точка отсчёта для пересчёта ккал (sum: ккал посчитаны суммой продуктов), день для калорийности,
+  // блюдо из плана, режим переключателя и пометка обмена (from, только у первого блока).
   let ed = null;
 
   function startEditor(li, meal) {
-    const parts = FOODS.parseBody($("[name=comp]", li).value);
-    const { kcal } = splitHead(editSource(meal));
-    const plan = planOf(meal);
-    const from = edits[meal.key]?.f;
-    // У нового приёма пищи ккал набираются из добавленных продуктов.
-    const base = kcal == null && meal.added ? { kcal: 0, parts: [] } : { kcal, parts };
-    ed = { key: meal.key, iso: meal.day.iso, li, parts, qtys: [], base, plan, mode: modeOf(meal), from, start: { plan, from } };
+    mealEd = { key: meal.key, li, blocks: [] };
+    const sources = blockSources(meal);
+    li.querySelectorAll(".ed-block").forEach((el, i) => mealEd.blocks.push(newBlock(el, meal, sources[i], i === 0)));
+    // refreshEditor собирает правку всего приёма пищи, поэтому блоки пересчитываются, когда созданы все.
+    for (const block of mealEd.blocks) {
+      ed = block;
+      refreshEditor();
+      // Блюдо, которое добавили целиком продуктами и потом сделали порцией, открывается порцией с теми же ккал.
+      const dish = pickedDish(block.li);
+      if (dish?.p && MEALS.foodOf($("[name=comp]", block.li).value) === MEALS.foodOf(dishView(dish.t, ed.iso))) usePortion(dish);
+    }
+    ed = mealEd.blocks[0];
+    syncBlocks();
+    mealEd.initial = JSON.stringify(editorEntry());
+  }
+
+  // Состояние блока el, открытого по источнику src. Блок становится ed, потому что currentItems и itemsHtml
+  // читают ed. first: блок первый в приёме пищи.
+  function newBlock(el, meal, src, first) {
+    const parts = FOODS.parseBody($("[name=comp]", el).value);
+    const { kcal } = splitHead(src.text);
+    // У нового приёма пищи и нового блока ккал набираются из добавленных продуктов.
+    const base = kcal == null && (meal.added || src.fresh) ? { kcal: 0, parts: [] } : { kcal, parts };
+    ed = { key: meal.key, iso: meal.day.iso, li: el, parts, qtys: [], base, plan: src.plan, mode: src.mode, from: src.from, start: { plan: src.plan, from: src.from } };
     // Если ккал правки получены пересчётом от блюда из плана, считаем от него же: тогда возврат к граммовкам
     // плана даёт ровно ккал плана, без накопленного округления.
-    if (!isPlain(meal) && current(meal).trim()) {
+    if (!src.plain && src.text.trim() && src.plan) {
       const table = kcalTable(meal.day.iso);
       for (const m of ["grams", "kcal"]) {
-        const head = splitHead(planView(meal, ed.plan, m).text);
+        const head = splitHead(planView(meal, ed.plan, m, first).text);
         const viewParts = FOODS.parseBody(head.rest);
         const d = FOODS.delta(viewParts, currentItems(), table);
         if (head.kcal != null && !d.missing.length && Math.max(0, Math.round(head.kcal + d.kcal)) === kcal) {
@@ -740,27 +848,72 @@
         }
       }
     }
-    $(".ed-items", li).innerHTML = itemsHtml();
-    refreshEditor();
-    // Блюдо добавили целиком продуктами, а потом сделали порцией: приём пищи открывается порцией с теми же ккал.
-    const dish = pickedDish(li);
-    if (dish?.p && foodPart($("[name=comp]", li).value) === foodPart(dishView(dish.t, ed.iso))) usePortion(dish);
-    ed.initial = JSON.stringify(editorEntry(li));
+    $(".ed-items", el).innerHTML = itemsHtml();
+    return ed;
   }
 
-  // Переключатель «Менять граммовку / Менять ккал» открывает блюдо из плана в выбранном режиме.
+  // Блок редактора приёма пищи, внутри которого лежит el, становится блоком правки ed.
+  function enterBlock(el) {
+    const box = mealEd && el.closest?.(".ed-block");
+    const block = box && mealEd.blocks.find((b) => b.li === box);
+    if (block) ed = block;
+  }
+
+  // «Убрать блюдо» есть, когда блоков больше одного.
+  function syncBlocks() {
+    for (const block of mealEd.blocks) $("[data-block=remove]", block.li).hidden = mealEd.blocks.length < 2;
+  }
+
+  // Новый пустой блок в конце редактора. Верх блока встаёт под полосу приложения.
+  function addBlock() {
+    const meal = meals.get(mealEd.key);
+    const list = $(".ed-blocks", mealEd.li);
+    list.insertAdjacentHTML("beforeend", blockHtml(meal, FRESH_BLOCK));
+    const block = newBlock(list.lastElementChild, meal, FRESH_BLOCK, false);
+    mealEd.blocks.push(block);
+    autosize($("[name=comp]", block.li));
+    refreshEditor();
+    syncBlocks();
+    window.scrollBy({ top: block.li.getBoundingClientRect().top - barHeight() - 8, behavior: "smooth" });
+  }
+
+  // Блок уходит из редактора. Кофе первого блока переходит в конец состава нового первого блока.
+  function removeBlock(block) {
+    const i = mealEd.blocks.indexOf(block);
+    const coffee = i === 0 ? MEALS.coffeeOf($("[name=comp]", block.li).value) : "";
+    block.li.remove();
+    mealEd.blocks.splice(i, 1);
+    ed = mealEd.blocks[Math.min(i, mealEd.blocks.length - 1)];
+    if (coffee) {
+      const ta = $("[name=comp]", ed.li);
+      ta.value = MEALS.withCoffee(ta.value, coffee);
+      autosize(ta);
+      ed.parts = FOODS.parseBody(ta.value);
+      ed.qtys = [];
+      ed.plan = withPlanCoffee(ed.plan, coffee);
+      ed.start.plan = withPlanCoffee(ed.start.plan, coffee);
+      $(".ed-items", ed.li).innerHTML = itemsHtml();
+    }
+    syncBlocks();
+    refreshEditor();
+    $("[name=code]", ed.li).focus({ preventScroll: true });
+  }
+
+  // Переключатель «Менять граммовку / Менять ккал» открывает блюдо из плана в выбранном режиме. Кофе приёма пищи,
+  // которого нет в блюде плана, остаётся в составе и прибавляет свои ккал.
   function setMode(mode) {
-    const view = splitHead(planView(meals.get(ed.key), ed.plan, mode).text);
+    const view = splitHead(planView(meals.get(ed.key), ed.plan, mode, mealEd.blocks[0] === ed).text);
+    const ta = $("[name=comp]", ed.li);
+    const coffee = MEALS.coffeeOf(view.rest) ? "" : MEALS.coffeeOf(ta.value);
     ed.mode = mode;
     for (const b of ed.li.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
     $("[name=code]", ed.li).value = view.code || "";
     $("[name=kcal]", ed.li).value = view.kcal ?? "";
-    const ta = $("[name=comp]", ed.li);
-    ta.value = view.rest;
+    ta.value = MEALS.withCoffee(view.rest, coffee);
     autosize(ta);
-    ed.parts = FOODS.parseBody(view.rest);
+    ed.parts = FOODS.parseBody(ta.value);
     ed.qtys = [];
-    ed.base = { kcal: view.kcal, parts: ed.parts };
+    ed.base = { kcal: view.kcal, parts: FOODS.parseBody(view.rest) };
     $(".ed-items", ed.li).innerHTML = itemsHtml();
     refreshEditor();
   }
@@ -792,10 +945,7 @@
   }
 
   // Кофе приёма пищи из поля «Состав»: при выборе моего блюда он остаётся.
-  const coffeeOf = () => ($("[name=comp]", ed.li).value.match(COFFEE_RE) || []).map((c) => c.trim()).join(" ");
-  const withCoffee = (food, coffee) => (coffee && food ? `${food.replace(/[\s.]+$/, "")}. ${coffee}` : food || coffee);
-  // Состав без кофе и точки в конце.
-  const foodPart = (body) => body.replace(COFFEE_RE, "").replace(/[\s.]+$/, "").trim();
+  const coffeeOf = () => MEALS.coffeeOf($("[name=comp]", ed.li).value);
 
   // Состав из моего блюда в редакторе приёма пищи. kcal: ккал приёма пищи, без него сумма продуктов.
   function setDishBody(body, kcal) {
@@ -818,7 +968,7 @@
 
   // Моё блюдо в поле «Блюдо»: его состав, кофе остаётся от приёма пищи. Ккал считаются по продуктам.
   function useMyDish(dish) {
-    setDishBody(withCoffee(dishView(dish.t, ed.iso), coffeeOf()));
+    setDishBody(MEALS.withCoffee(dishView(dish.t, ed.iso), coffeeOf()));
   }
 
   // Моё блюдо порцией: одна строка «Торт» 100 г, кофе остаётся от приёма пищи. Если у прежнего состава
@@ -827,7 +977,7 @@
     const table = editorTable(ed.iso);
     if (!table.get(portionId(dish.n))?.kcal) return false;
     const coffee = coffeeOf();
-    const body = withCoffee(FOODS.segmentText(FOODS.portionName(dish.n), 100, "г"), coffee);
+    const body = MEALS.withCoffee(FOODS.segmentText(FOODS.portionName(dish.n), 100, "г"), coffee);
     const kcal = Number($("[name=kcal]", ed.li).value) || 0;
     if (kcal - FOODS.delta([], itemsOf(coffee), table).kcal < 1) {
       setDishBody(body);
@@ -907,10 +1057,11 @@
 
   const addLabel = (id, f) => `${cap(f.name)}${id.includes("|") ? `, ${f.unit}` : ""}`;
 
-  // Продукты экрана продуктов и кофе. Кофе относится к приёму пищи, поэтому в моё блюдо его не добавляют.
+  // Продукты экрана продуктов и кофе. Кофе относится к приёму пищи и стоит в первом блюде, поэтому в моё блюдо
+  // и в другие блюда приёма пищи его не добавляют.
   function addRows() {
     const rows = foodRows().map(([id, f]) => [id, f, addLabel(id, f)]);
-    if (planCoffee && !ed.dish) rows.push([COFFEE_FOOD, { name: planCoffee.name }, cap(planCoffee.name)]);
+    if (planCoffee && ed === mealEd?.blocks[0]) rows.push([COFFEE_FOOD, { name: planCoffee.name }, cap(planCoffee.name)]);
     return rows.sort(([, , a], [, , b]) => a.localeCompare(b, "ru")).map(([id, f]) => [id, f]);
   }
 
@@ -1098,9 +1249,9 @@
 
     const meal = meals.get(ed.key);
     const saved = dayTotal(meal.day);
-    const entry = editorEntry(li);
+    const entry = editorEntry();
     const total = dayTotal(meal.day, (m) => (m.key === meal.key ? entry : edits[m.key]));
-    $(".ed-day", li).innerHTML = `За день <b>${total}</b> ккал${total !== saved ? `, сейчас ${saved}` : ""}`;
+    $(".ed-day", mealEd.li).innerHTML = `За день <b>${total}</b> ккал${total !== saved ? `, сейчас ${saved}` : ""}`;
   }
 
   // Количество поменяли кнопками или в поле: состав в тексте переписывается.
@@ -1180,7 +1331,7 @@
   // Порции моих блюд («Торт» 54 г) продуктами не считаются.
   function usedFoods() {
     const used = new Map();
-    const bodies = [...Object.values(edits).map((edit) => splitHead(edit.t).rest), ...Object.values(myDishes).map((dish) => dish.t)];
+    const bodies = [...Object.values(edits).flatMap((edit) => MEALS.dishesOf(edit).map((dish) => splitHead(dish.t).rest)), ...Object.values(myDishes).map((dish) => dish.t)];
     for (const body of bodies) {
       for (const { item } of FOODS.parseBody(body)) {
         const id = item && FOODS.foodId(item.key, item.unit);
@@ -1424,14 +1575,17 @@
 
   // entry: правка из редактора. Добавленный приём пищи хранит в правке и своё время.
   function setEdit(meal, entry, from) {
-    const t = cookedText(entry.t.replace(/\s*\n\s*/g, " "));
-    if (t === meal.text && !entry.mode) {
+    const textOf = (text) => cookedText(text.replace(/\s*\n\s*/g, " "));
+    const t = textOf(entry.t);
+    const d = (entry.d || []).map((dish) => ({ ...dish, t: textOf(dish.t) }));
+    if (t === meal.text && !entry.mode && !d.length) {
       delete edits[meal.key];
       return;
     }
     const edit = from && from !== meal.key ? { t, f: from } : { t };
     if (entry.mode) edit.mode = entry.mode;
     if (entry.n && t) edit.n = entry.n;
+    if (d.length) edit.d = d;
     if (meal.added) edit.at = meal.time;
     edits[meal.key] = edit;
   }
@@ -1449,18 +1603,18 @@
     const li = openKey && mealEl(openKey);
     if (!li || !$(".editor", li)) return;
     const meal = meals.get(openKey);
-    const entry = editorEntry(li);
+    const entry = editorEntry();
     // Новый приём пищи попадает в день только по «Добавить». Пустой состав удаляет добавленный приём пищи
     // только при закрытии редактора, где есть «Отменить».
     if (meal.added && !force && (!edits[openKey] || (!closing && !entry.t))) return;
     // Редактор открыли и закрыли без изменений: убранный приём пищи остаётся убранным, хотя в редакторе состав из плана.
-    if (!force && ed && JSON.stringify(entry) === ed.initial && editSnapshot(openKey) === editStart) return;
+    if (!force && JSON.stringify(entry) === mealEd.initial && editSnapshot(openKey) === editStart) return;
     const before = editSnapshot(openKey);
     if (entry.at && entry.at !== meal.time) {
       meal.time = entry.at;
       placeMeal(meal);
     }
-    setEdit(meal, entry, ed ? ed.from : edits[openKey]?.f);
+    setEdit(meal, entry, entry.f);
     if (editSnapshot(openKey) !== before) persist();
   }
 
@@ -1470,13 +1624,14 @@
     const meal = meals.get(key);
     const li = mealEl(key);
     // Новый приём пищи закрыли, не нажав «Добавить»: его состав можно добавить из тоста.
-    const draft = meal.added && !edits[key] && ed && li ? editorEntry(li) : null;
+    const draft = meal.added && !edits[key] && mealEd && li ? editorEntry() : null;
     commitEditor(save === true, true);
     const start = editStart;
     const changed = editStart !== null && editSnapshot(key) !== editStart;
     openKey = null;
     editStart = null;
     ed = null;
+    mealEd = null;
     document.body.classList.remove("is-editing");
     if (meal.added && !edits[key]) {
       dropAdded(meal, start && JSON.parse(start), draft);
@@ -1515,8 +1670,8 @@
     document.body.classList.toggle("is-editing", editing);
     if (editing) {
       editStart = editSnapshot(key);
+      for (const area of li.querySelectorAll("textarea")) autosize(area);
       const ta = $("textarea", li);
-      autosize(ta);
       startEditor(li, meal);
       // Если в составе есть продукты с количеством, клавиатура не нужна: их меняют кнопками.
       // Новый приём пищи начинают с выбора блюда.
@@ -1538,9 +1693,10 @@
     const meal = meals.get(key);
     const li = mealEl(key);
     const start = editStart && JSON.parse(editStart);
-    const draft = meal.added && !start ? editorEntry(li) : null;
+    const draft = meal.added && !start ? editorEntry() : null;
     li.querySelector(".editor").remove();
     ed = null;
+    mealEd = null;
     const reverted = editStart !== null && editSnapshot(key) !== editStart;
     if (reverted) {
       if (start) edits[key] = start;
@@ -1578,7 +1734,7 @@
   // «Сохранить» и «Добавить». Новый приём пищи без состава не добавляется.
   function saveEditor() {
     const meal = meals.get(openKey);
-    if (meal.added && !edits[meal.key] && !$("[name=comp]", ed.li).value.trim()) {
+    if (meal.added && !edits[meal.key] && mealEd.blocks.every((block) => !$("[name=comp]", block.li).value.trim())) {
       toast("Выберите блюдо или напишите состав");
       return;
     }
@@ -1652,18 +1808,11 @@
       const picked = $("[name=code]", ed.li).value;
       const input = $("[name=keep-name]", box);
       const dish = picked.startsWith("dish:") ? myDishes[picked.slice(5)] : null;
-      input.value = dish && !DISHES.isArchived(dish) ? dish.n : freeName(dish?.n || recipes.get(picked)?.name || autoName(dishBody(ed.li)));
+      input.value = dish && !DISHES.isArchived(dish) ? dish.n : DISHES.freeName(myDishes, dish?.n || recipes.get(picked)?.name || autoName(dishBody(ed.li)));
       input.focus();
       input.select();
     }
     refreshEditor();
-  }
-
-  // Название, которого ещё нет в моих блюдах: «Творог, банан 2».
-  function freeName(name) {
-    let candidate = name;
-    for (let n = 2; dishByName(candidate); n++) candidate = `${name} ${n}`;
-    return candidate;
   }
 
   // Блюдо с тем же названием обновляется, блюдо из архива не меняется. Свой состав приёма пищи становится этим блюдом,
@@ -1687,6 +1836,13 @@
     const select = $("[name=code]", ed.li);
     const code = select.value.startsWith("dish:") ? "" : select.value;
     select.innerHTML = codeOptions(code, code ? undefined : id);
+    // В поле «Блюдо» других блоков новое блюдо появляется, их выбор остаётся.
+    for (const block of mealEd.blocks) {
+      if (block === ed) continue;
+      const other = $("[name=code]", block.li);
+      const picked = other.value;
+      other.innerHTML = picked.startsWith("dish:") ? codeOptions("", picked.slice(5)) : codeOptions(picked);
+    }
     toggleKeep(false);
     if (!before) {
       toast(`Сохранено в мои блюда: ${name}`);
@@ -1756,7 +1912,8 @@
   let dishOpen;
   let dishStart = null;
 
-  function dishEditorHtml(dish) {
+  // saved: блюдо уже сохранено, у него есть «Дублировать» и «Удалить».
+  function dishEditorHtml(dish, saved) {
     const portion = Boolean(dish?.p);
     return `<div class="editor dish-editor">
       <label class="ed-field ed-dish-name">Название<input name="dish-name" value="${esc(dish?.n || "")}" autocomplete="off" enterkeyhint="done" maxlength="60"></label>
@@ -1781,12 +1938,13 @@
       <div class="p-actions">
         <button class="btn primary" type="button" data-dish-act="save">Сохранить</button>
         <button class="btn" type="button" data-dish-act="cancel">Отмена</button>
-        ${dish ? `<button class="btn" type="button" data-dish-act="delete">Удалить</button>` : ""}
+        ${saved ? `<button class="btn" type="button" data-dish-act="copy">Дублировать</button><button class="btn" type="button" data-dish-act="delete">Удалить</button>` : ""}
       </div>
     </div>`;
   }
 
-  function openDish(id) {
+  // copy: содержимое нового блюда { n, t, p?, w? }, которое открывается копией другого.
+  function openDish(id, copy) {
     closeDish();
     const list = $("#dish-list");
     let li = id && $(`[data-dish="${CSS.escape(id)}"]`, list);
@@ -1794,18 +1952,27 @@
       list.insertAdjacentHTML("afterbegin", `<li class="recipe my-dish" data-dish=""></li>`);
       li = list.firstElementChild;
     }
-    const dish = id ? myDishes[id] : null;
+    const dish = id ? myDishes[id] : copy || null;
     li.classList.add("is-open");
-    li.innerHTML = dishEditorHtml(dish);
+    li.innerHTML = dishEditorHtml(dish, Boolean(id));
     dishOpen = id;
-    dishStart = dish;
+    dishStart = id ? dish : null;
     const ta = $("textarea", li);
     autosize(ta);
-    ed = { dish: true, iso: null, li, parts: FOODS.parseBody(ta.value), qtys: [], base: { kcal: 0, parts: [] } };
+    ed = { dish: true, iso: null, li, parts: FOODS.parseBody(ta.value), qtys: [], base: { kcal: 0, parts: [] }, copy: Boolean(copy) };
     $(".ed-items", li).innerHTML = itemsHtml();
     refreshEditor();
     ed.initial = dishDraft();
-    if (!id) $("[name=dish-name]", li).focus();
+    if (id) return;
+    const name = $("[name=dish-name]", li);
+    if (!copy) {
+      name.focus();
+      return;
+    }
+    // Копия встаёт в начало списка, а оригинал мог быть далеко внизу.
+    window.scrollBy(0, li.getBoundingClientRect().top - $("#recipe-jump").getBoundingClientRect().bottom - 8);
+    name.focus({ preventScroll: true });
+    name.select();
   }
 
   const portionPressed = () => $('[data-portion="portion"]', ed.li).getAttribute("aria-pressed") === "true";
@@ -1847,11 +2014,12 @@
   const dishDraft = () => JSON.stringify([$("[name=dish-name]", ed.li).value.trim(), $("[name=comp]", ed.li).value.replace(/\s*\n\s*/g, " ").trim(), portionPressed(), typedWeight()]);
 
   // Как и у приёма пищи, черновик блюда сохраняется, когда уходишь из редактора. Без состава блюдо не сохраняется.
-  function commitDish() {
+  // force: сохранить и без изменений.
+  function commitDish(force) {
     if (dishOpen === undefined) return;
     const draft = dishDraft();
     const [name, body, portion, weight] = JSON.parse(draft);
-    if (!body || draft === ed.initial) return;
+    if (!body || (draft === ed.initial && !force)) return;
     if (!dishOpen) dishOpen = newId();
     const title = name || autoName(body);
     // Черновик сохраняется без проверки «Сохранить». Порцию в составе приёма пищи находят по названию блюда,
@@ -1875,7 +2043,8 @@
       $("[name=dish-name]", ed.li).focus();
       return;
     }
-    commitDish();
+    // Копию блюда «Сохранить» сохраняет, даже если в ней ничего не меняли.
+    commitDish(save && ed.copy);
     dishOpen = undefined;
     ed = null;
     renderDishes();
@@ -1891,6 +2060,14 @@
     dishOpen = undefined;
     ed = null;
     renderDishes();
+  }
+
+  // Оригинал возвращается к виду на момент открытия, а то, что видно в его редакторе, открывается новым блюдом
+  // со свободным названием.
+  function duplicateDish() {
+    const [name, body, portion, weight] = JSON.parse(dishDraft());
+    cancelDish();
+    openDish(null, { n: DISHES.freeName(myDishes, name || autoName(body)), t: body, ...(portion && { p: true }), ...(weight && { w: weight }) });
   }
 
   // Сохраняет мои блюда после действия над строкой и перерисовывает «Мои блюда», а на экране архива и архив.
@@ -1977,9 +2154,9 @@
     const textB = current(b);
     const fromA = edits[source]?.f || source;
     const fromB = edits[target]?.f || target;
-    // «Менять ккал» и название моего блюда переезжают вместе с блюдом.
-    setEdit(a, { t: textB, mode: snapshot[target]?.mode, n: snapshot[target]?.n }, fromB);
-    setEdit(b, { t: textA, mode: snapshot[source]?.mode, n: snapshot[source]?.n }, fromA);
+    // «Менять ккал», название моего блюда и остальные блюда переезжают вместе с первым блюдом.
+    setEdit(a, { t: textB, mode: snapshot[target]?.mode, n: snapshot[target]?.n, d: snapshot[target]?.d }, fromB);
+    setEdit(b, { t: textA, mode: snapshot[source]?.mode, n: snapshot[source]?.n, d: snapshot[source]?.d }, fromA);
     const saved = persist();
     rerender([source, target], target);
     if (!saved) return;
@@ -2340,6 +2517,7 @@
 
   document.addEventListener("click", (e) => {
     const t = e.target;
+    enterBlock(t);
     if (t.closest("#to-today")) {
       goHome(true);
       return;
@@ -2370,6 +2548,12 @@
     const jump = t.closest("[data-jump]");
     if (jump) {
       document.getElementById(jump.dataset.jump).scrollIntoView();
+      return;
+    }
+    const blockBtn = t.closest("[data-block]");
+    if (blockBtn && mealEd) {
+      if (blockBtn.dataset.block === "add") addBlock();
+      else removeBlock(ed);
       return;
     }
     const step = t.closest("[data-step]");
@@ -2447,6 +2631,7 @@
       if (name === "save") closeDish(true);
       else if (name === "cancel") cancelDish();
       else if (name === "delete") deleteDish(dishOpen);
+      else if (name === "copy") duplicateDish();
       return;
     }
     const swipeAct = t.closest("[data-dish-swipe]");
@@ -2516,7 +2701,9 @@
 
   document.addEventListener("input", (e) => {
     const t = e.target;
-    if (ed && ed.li.contains(t)) {
+    enterBlock(t);
+    // «Время» лежит в редакторе приёма пищи вне блоков.
+    if (ed && (ed.li.contains(t) || mealEd?.li.contains(t))) {
       if (t.matches("textarea")) {
         autosize(t);
         ed.parts = FOODS.parseBody(t.value);
@@ -2555,7 +2742,7 @@
       } else if (t.matches("[name=time]")) {
         // На своё место в дне строка переезжает после сохранения, а время в ней видно сразу.
         const time = readTime(t.value);
-        if (time) $(".m-time", ed.li).innerHTML = `<span>${esc(time)}</span>`;
+        if (time) $(".m-time", mealEd.li).innerHTML = `<span>${esc(time)}</span>`;
       }
       return;
     }
@@ -2618,6 +2805,7 @@
 
   function swipeDone(box) {
     if (box.matches(".ed-item")) {
+      enterBlock(box);
       if (ed) setRemoved(box, true);
     } else if (box.matches(".meal")) {
       const key = box.dataset.key;
@@ -2704,6 +2892,7 @@
   }, true);
 
   document.addEventListener("focusin", (e) => {
+    enterBlock(e.target);
     if (ed && e.target.matches("[name=kcal]")) ed.fitFrom = [...ed.qtys];
     // Нажатие на поле с выбранным продуктом начинает поиск заново.
     if (ed?.addId && e.target.matches("[name=add-find]")) clearFind();
@@ -2717,6 +2906,7 @@
   // Поле количества или калорийности после ввода показывает число в обычном виде.
   document.addEventListener("change", (e) => {
     const t = e.target;
+    enterBlock(t);
     if (ed && t.matches("[name=code]")) switchDish(t.value);
     if (ed && t.matches("[name=add-unit]")) syncAddForm();
     if (ed && t.matches(".ed-item input")) t.value = numText(qtyOf(Number(t.closest(".ed-item").dataset.i)));
@@ -2742,6 +2932,7 @@
 
   document.addEventListener("keydown", (e) => {
     const t = e.target;
+    enterBlock(t);
     if (t.matches(".ed-item input, .f-item input, [data-food], #food-search") && e.key === "Enter") {
       e.preventDefault();
       t.blur();
@@ -2839,7 +3030,7 @@
       if (!views.some((v) => splitHead(v).rest === rest)) continue;
       const text = dishText(code, rest);
       if (!text) continue;
-      setEdit(meal, { t: text });
+      setEdit(meal, { t: text, d: edit.d });
       fixed = true;
     }
     if (fixed) store(EDITS_KEY, edits);
@@ -2850,10 +3041,12 @@
   function addCookedNotes() {
     let editsFixed = false;
     for (const edit of Object.values(edits)) {
-      const t = cookedText(edit.t);
-      if (t === edit.t) continue;
-      edit.t = t;
-      editsFixed = true;
+      for (const dish of [edit, ...(edit.d || [])]) {
+        const t = cookedText(dish.t);
+        if (t === dish.t) continue;
+        dish.t = t;
+        editsFixed = true;
+      }
     }
     if (editsFixed) store(EDITS_KEY, edits);
     let dishesFixed = false;
