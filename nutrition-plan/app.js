@@ -594,29 +594,38 @@
     </div>`;
   }
 
+  // Под каждым блюдом его «Изменить» и «Убрать», под линейкой «В плане» и действия со всем приёмом пищи.
+  // У убранного приёма пищи блюд нет, и «Изменить» стоит среди действий приёма пищи.
   function panelHtml(meal) {
     const edit = edits[meal.key];
     const text = current(meal);
-    const parts = [];
-    (edit ? MEALS.dishesOf(edit) : [{ t: meal.text }]).forEach((dish, i) => {
+    const dishes = edit ? MEALS.dishesOf(edit) : [{ t: meal.text }];
+    const sections = [];
+    dishes.forEach((dish, i) => {
+      if (!dish.t.trim()) return;
       const p = parse(dish.t, plainAt(edit, i));
       const recipe = p.code && recipes.get(p.code);
       const title = recipe ? recipe.name : dish.n;
+      const parts = [];
       if (title) parts.push(`<p class="p-title">${esc(title)}</p>`);
       if (p.note) parts.push(`<p class="p-note">${esc(p.note)}</p>`);
       // У S4 и F4 шаг рецепта повторяет пояснение из плана.
       if (recipe) for (const step of recipe.steps) if (step !== p.note) parts.push(`<p>${esc(step)}</p>`);
+      // У единственного блюда «Убрать» убирает приём пищи из плана, а добавленный приём пищи удаляется совсем.
+      const remove = dishes.length > 1 ? `data-act="remove-dish" data-dish="${i}">Убрать` : meal.added ? `data-act="delete">Удалить` : `data-act="remove">Убрать`;
+      parts.push(`<div class="p-actions"><button class="btn" type="button" data-act="edit" data-dish="${i}">Изменить</button><button class="btn" type="button" ${remove}</button></div>`);
+      sections.push(`<div class="p-dish">${parts.join("")}</div>`);
     });
+    const rest = [];
     const plan = planDefault(meal).text;
-    if (!meal.added && (edit || shownOf(meal).text !== plan)) parts.push(`<p class="p-orig"><b>В плане</b>${esc(plan)}</p>`);
-    const actions = [`<button class="btn" type="button" data-act="edit">Изменить</button>`];
-    if (text.trim()) actions.push(`<button class="btn" type="button" data-act="add-dish">Добавить блюдо</button>`);
+    if (!meal.added && (edit || shownOf(meal).text !== plan)) rest.push(`<p class="p-orig"><b>В плане</b>${esc(plan)}</p>`);
+    const actions = [];
+    if (!sections.length) actions.push(`<button class="btn" type="button" data-act="edit">Изменить</button>`);
+    if (text.trim()) actions.push(`<button class="btn" type="button" data-act="add-dish">${icon("i-plus")}Добавить блюдо</button>`);
     if (meal.day.iso && !meal.added) actions.push(`<button class="btn" type="button" data-act="swap">Поменять</button>`);
-    // Убранный приём пищи из плана остаётся в дне с пометкой «убрано», добавленный удаляется совсем.
-    if (meal.added) actions.push(`<button class="btn" type="button" data-act="delete">Удалить</button>`);
-    else if (text.trim()) actions.push(`<button class="btn" type="button" data-act="remove">Убрать</button>`);
     if (edit && !meal.added) actions.push(`<button class="btn" type="button" data-act="reset">Как в плане</button>`);
-    return `<div class="meal-panel">${parts.join("")}<div class="p-actions">${actions.join("")}</div></div>`;
+    if (actions.length) rest.push(`<div class="p-actions">${actions.join("")}</div>`);
+    return `<div class="meal-panel">${sections.join("")}<div class="p-meal">${rest.join("")}</div></div>`;
   }
 
   // Блюдо из плана, от которого считается приём пищи: свой текст плана, переехавший при обмене
@@ -703,11 +712,11 @@
     const first = { text: editSource(meal), plan: planOf(meal), mode: modeOf(meal), n: edit?.n, plain: plainAt(edit, 0) || !current(meal).trim(), from: edit?.f };
     if (!edit?.d) return [first];
     const shown = shownOf(meal).dishes;
-    return [first, ...edit.d.map((dish, i) => {
-      const plain = planDishTexts.has(dish.t);
-      return { text: shown[i + 1].text, plan: plain ? dish.t : dishText(splitHead(dish.t).code, "") || "", mode: dish.mode === "kcal" ? "kcal" : "grams", n: dish.n, plain };
-    })];
+    return [first, ...edit.d.map((dish, i) => ({ text: shown[i + 1].text, plan: dishPlan(dish), mode: dish.mode === "kcal" ? "kcal" : "grams", n: dish.n, plain: planDishTexts.has(dish.t) }))];
   }
+
+  // Блюдо плана, от которого считается блюдо из d. Это само блюдо, если оно стоит как в плане, иначе блюдо плана с его кодом.
+  const dishPlan = (dish) => (planDishTexts.has(dish.t) ? dish.t : dishText(splitHead(dish.t).code, "") || "");
 
   // Сквозной номер для id поля состава блока.
   let blockSeq = 0;
@@ -718,6 +727,11 @@
     const modes = src.plain && src.plan ? modesHtml(meal, src.plan, src.mode) : "";
     const id = `comp-${meal.key}-${++blockSeq}`;
     return `<div class="ed-block">
+      <button class="ed-head" type="button" data-block-open aria-expanded="false">
+        <span class="ed-head-top"><span class="m-sku"></span><span class="ed-head-name"></span><span class="ed-head-kcal"></span><svg class="ed-head-more" aria-hidden="true"><use href="#i-down"/></svg></span>
+        <span class="ed-head-comp"></span>
+      </button>
+      <div class="ed-body">
       <div class="ed-fields">
         <label class="ed-field ed-code">Блюдо<select name="code">${codeOptions(code, dishId)}</select></label>
         <label class="ed-field">Ккал<input name="kcal" value="${kcal ?? ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done"></label>
@@ -739,6 +753,7 @@
       <div class="p-actions ed-block-acts">
         <button class="btn" type="button" data-keep="open">В мои блюда</button>
         <button class="btn" type="button" data-block="remove" hidden>Убрать блюдо</button>
+      </div>
       </div>
     </div>`;
   }
@@ -773,11 +788,7 @@
       return { code, kcal: $("[name=kcal]", block.li).value.replace(/\D/g, ""), comp: $("[name=comp]", block.li).value, plan: block.plan, mode: block.mode, n: dish?.n };
     });
     const { kept, coffee } = MEALS.compact(drafts.map((draft) => draft.comp));
-    if (coffee) {
-      const first = drafts[kept[0]];
-      const extra = Math.round(FOODS.delta([], itemsOf(coffee), editorTable(meal.day.iso)).kcal);
-      drafts[kept[0]] = { ...first, comp: MEALS.withCoffee(first.comp, coffee), kcal: first.kcal && String(Number(first.kcal) + extra), plan: withPlanCoffee(first.plan, coffee) };
-    }
+    if (coffee) drafts[kept[0]] = withMovedCoffee(meal, drafts[kept[0]], coffee);
     const dishes = kept.map((i, j) => ({ ...planEntry(meal, drafts[i], j === 0), n: drafts[i].n }));
     const entry = MEALS.entryOf(dishes);
     if (kept[0] === 0 && mealEd.blocks[0].from) entry.f = mealEd.blocks[0].from;
@@ -801,6 +812,12 @@
   // Блюдо плана plan с кофе приёма пищи, если такой текст есть в плане (у завтраков и обедов). Иначе plan.
   const withPlanCoffee = (plan, coffee) => (planTexts.has(MEALS.withCoffee(plan, coffee)) ? MEALS.withCoffee(plan, coffee) : plan);
 
+  // Черновик блюда, к которому перешёл кофе убранного блюда. Кофе встаёт в конец состава, его ккал прибавляются к ккал блюда.
+  function withMovedCoffee(meal, draft, coffee) {
+    const extra = Math.round(FOODS.delta([], itemsOf(coffee), editorTable(meal.day.iso)).kcal);
+    return { ...draft, comp: MEALS.withCoffee(draft.comp, coffee), kcal: draft.kcal && String(Number(draft.kcal) + extra), plan: withPlanCoffee(draft.plan, coffee) };
+  }
+
   /* Количество продуктов в редакторе */
 
   // Открытый редактор приёма пищи: строка приёма пищи li, блоки блюд по порядку, правка на момент открытия (initial).
@@ -810,7 +827,8 @@
   // блюдо из плана, режим переключателя и пометка обмена (from, только у первого блока).
   let ed = null;
 
-  function startEditor(li, meal) {
+  // open: номер блюда, которое раскрыто.
+  function startEditor(li, meal, open = 0) {
     mealEd = { key: meal.key, li, blocks: [] };
     const sources = blockSources(meal);
     li.querySelectorAll(".ed-block").forEach((el, i) => mealEd.blocks.push(newBlock(el, meal, sources[i], i === 0)));
@@ -822,8 +840,8 @@
       const dish = pickedDish(block.li);
       if (dish?.p && MEALS.foodOf($("[name=comp]", block.li).value) === MEALS.foodOf(dishView(dish.t, ed.iso))) usePortion(dish);
     }
-    ed = mealEd.blocks[0];
     syncBlocks();
+    openBlock(mealEd.blocks[Math.min(open, mealEd.blocks.length - 1)]);
     mealEd.initial = JSON.stringify(editorEntry());
   }
 
@@ -860,9 +878,32 @@
     if (block) ed = block;
   }
 
-  // «Убрать блюдо» есть, когда блоков больше одного.
+  // Пока блюдо одно, оно без шапки и «Убрать блюдо». Несколько блюд стоят карточками, раскрыта одна.
   function syncBlocks() {
-    for (const block of mealEd.blocks) $("[data-block=remove]", block.li).hidden = mealEd.blocks.length < 2;
+    const multi = mealEd.blocks.length > 1;
+    $(".ed-blocks", mealEd.li).classList.toggle("is-multi", multi);
+    for (const block of mealEd.blocks) $("[data-block=remove]", block.li).hidden = !multi;
+  }
+
+  // Раскрывает блок блюда и делает его блоком правки, остальные сворачиваются до шапки.
+  function openBlock(block) {
+    for (const b of mealEd.blocks) {
+      b.li.classList.toggle("is-open", b === block);
+      $(".ed-head", b.li).setAttribute("aria-expanded", String(b === block));
+    }
+    ed = block;
+  }
+
+  // Шапка блока: код блюда плана, название, ккал и состав без кофе (его видно, пока блок свёрнут).
+  function syncHead(block) {
+    const dish = pickedDish(block.li);
+    const code = dish ? "" : $("[name=code]", block.li).value;
+    const food = MEALS.foodOf($("[name=comp]", block.li).value);
+    const kcal = $("[name=kcal]", block.li).value;
+    $(".ed-head .m-sku", block.li).textContent = code;
+    $(".ed-head-name", block.li).textContent = dish?.n || recipes.get(code)?.name || (food ? autoName(food) : "Новое блюдо");
+    $(".ed-head-kcal", block.li).innerHTML = kcal ? `${esc(kcal)}<small>ккал</small>` : "";
+    $(".ed-head-comp", block.li).textContent = food;
   }
 
   // Новый пустой блок в конце редактора. Верх блока встаёт под полосу приложения.
@@ -875,6 +916,7 @@
     autosize($("[name=comp]", block.li));
     refreshEditor();
     syncBlocks();
+    openBlock(block);
     window.scrollBy({ top: block.li.getBoundingClientRect().top - barHeight() - 8, behavior: "smooth" });
   }
 
@@ -896,8 +938,9 @@
       $(".ed-items", ed.li).innerHTML = itemsHtml();
     }
     syncBlocks();
+    openBlock(ed);
     refreshEditor();
-    $("[name=code]", ed.li).focus({ preventScroll: true });
+    $(".ed-more", mealEd.li).focus({ preventScroll: true });
   }
 
   // Переключатель «Менять граммовку / Менять ккал» открывает блюдо из плана в выбранном режиме. Кофе приёма пищи,
@@ -1248,6 +1291,7 @@
     const portion = currentItems().some(({ item, qty }) => qty > 0 && isPortionItem(item));
     $("[data-keep=open]", li).hidden = !$("[name=comp]", li).value.trim() || !$(".ed-keep", li).hidden || portion;
 
+    syncHead(ed);
     const meal = meals.get(ed.key);
     const saved = dayTotal(meal.day);
     const entry = editorEntry();
@@ -1660,7 +1704,8 @@
     window.scrollBy({ top: target - top, behavior: "smooth" });
   }
 
-  function openPanel(key, editing) {
+  // dish: номер блюда, которое раскрыто в редакторе.
+  function openPanel(key, editing, dish = 0) {
     closePanel();
     const li = mealEl(key);
     const meal = meals.get(key);
@@ -1673,7 +1718,7 @@
       editStart = editSnapshot(key);
       for (const area of li.querySelectorAll("textarea")) autosize(area);
       const ta = $("textarea", li);
-      startEditor(li, meal);
+      startEditor(li, meal, dish);
       // Если в составе есть продукты с количеством, клавиатура не нужна: их меняют кнопками.
       // Новый приём пищи начинают с выбора блюда.
       if (!li.querySelector(".ed-item") && !(meal.added && !edits[key])) {
@@ -1756,6 +1801,40 @@
       closePanel();
       if (before) edits[key] = before;
       else delete edits[key];
+      persist();
+      rerender([key], key);
+    });
+  }
+
+  // Черновик блюда dish по его тексту в строке дня shown, как его открыл бы редактор.
+  function shownDraft(dish, shown) {
+    const { code, kcal, rest } = splitHead(shown);
+    return { code: code || "", kcal: kcal == null ? "" : String(kcal), comp: rest, plan: dishPlan(dish), mode: dish.mode === "kcal" ? "kcal" : "grams" };
+  }
+
+  // Убирает блюдо i из приёма пищи из нескольких блюд. Новое первое блюдо получает кофе убранного первого и сохраняется
+  // таким, каким его показывала строка дня.
+  function removeDish(key, i) {
+    const meal = meals.get(key);
+    const before = edits[key];
+    const dishes = MEALS.dishesOf(before);
+    const rest = dishes.filter((_, j) => j !== i);
+    if (i === 0) {
+      let draft = shownDraft(rest[0], shownOf(meal).dishes[1].text);
+      const coffee = MEALS.coffeeOf(splitHead(dishes[0].t).rest);
+      if (coffee) draft = withMovedCoffee(meal, draft, coffee);
+      rest[0] = { ...planEntry(meal, draft, true), n: rest[0].n };
+    }
+    const code = splitHead(dishes[i].t).code;
+    const name = recipes.get(code)?.name || dishes[i].n || "блюдо";
+    closePanel();
+    // Пометка обмена относится к первому блюду.
+    setEdit(meal, MEALS.entryOf(rest), i ? before.f : undefined);
+    persist();
+    rerender([key], key);
+    toast(`Убрано: ${name}, ${dayShort(meal.day)}`, "Отменить", () => {
+      closePanel();
+      edits[key] = before;
       persist();
       rerender([key], key);
     });
@@ -2551,6 +2630,11 @@
       document.getElementById(jump.dataset.jump).scrollIntoView();
       return;
     }
+    if (t.closest("[data-block-open]") && mealEd) {
+      openBlock(ed);
+      window.scrollBy({ top: ed.li.getBoundingClientRect().top - barHeight() - 8, behavior: "smooth" });
+      return;
+    }
     const blockBtn = t.closest("[data-block]");
     if (blockBtn && mealEd) {
       if (blockBtn.dataset.block === "add") addBlock();
@@ -2675,7 +2759,8 @@
     if (act) {
       const key = act.closest(".meal").dataset.key;
       const name = act.dataset.act;
-      if (name === "edit") openPanel(key, true);
+      if (name === "edit") openPanel(key, true, Number(act.dataset.dish) || 0);
+      else if (name === "remove-dish") removeDish(key, Number(act.dataset.dish));
       else if (name === "add-dish") {
         openPanel(key, true);
         addBlock();
