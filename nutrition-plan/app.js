@@ -610,6 +610,7 @@
     const plan = planDefault(meal).text;
     if (!meal.added && (edit || shownOf(meal).text !== plan)) parts.push(`<p class="p-orig"><b>В плане</b>${esc(plan)}</p>`);
     const actions = [`<button class="btn" type="button" data-act="edit">Изменить</button>`];
+    if (text.trim()) actions.push(`<button class="btn" type="button" data-act="add-dish">Добавить блюдо</button>`);
     if (meal.day.iso && !meal.added) actions.push(`<button class="btn" type="button" data-act="swap">Поменять</button>`);
     // Убранный приём пищи из плана остаётся в дне с пометкой «убрано», добавленный удаляется совсем.
     if (meal.added) actions.push(`<button class="btn" type="button" data-act="delete">Удалить</button>`);
@@ -2675,7 +2676,10 @@
       const key = act.closest(".meal").dataset.key;
       const name = act.dataset.act;
       if (name === "edit") openPanel(key, true);
-      else if (name === "cancel") cancelEdit(key);
+      else if (name === "add-dish") {
+        openPanel(key, true);
+        addBlock();
+      } else if (name === "cancel") cancelEdit(key);
       else if (name === "save") saveEditor();
       else if (name === "reset") resetEdit(key);
       else if (name === "remove") removeMeal(key);
