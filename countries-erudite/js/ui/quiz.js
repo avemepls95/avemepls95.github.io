@@ -127,6 +127,7 @@ function inputAnswer(root, ctx, q) {
     type: 'text',
     placeholder: 'Название страны',
     autocomplete: 'off',
+    autocorrect: 'off',
     autocapitalize: 'sentences',
     spellcheck: 'false',
     enterkeyhint: 'done',

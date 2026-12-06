@@ -25,6 +25,8 @@ export function renderFacts(root, ctx) {
     class: 'input search',
     type: 'search',
     placeholder: 'Поиск по фактам и странам',
+    autocorrect: 'off',
+    spellcheck: 'false',
     autocomplete: 'off',
     'aria-label': 'Поиск по фактам и странам',
     value: view.query,
@@ -120,6 +122,8 @@ function openForm(ctx, fact, onSaved) {
     type: 'text',
     placeholder: 'Начните вводить название',
     autocomplete: 'off',
+    autocorrect: 'off',
+    spellcheck: 'false',
     'aria-label': 'Страна',
     value: fact ? ctx.countryById.get(fact.countryId)?.name ?? '' : '',
   });
@@ -162,8 +166,8 @@ function openForm(ctx, fact, onSaved) {
     text.classList.toggle('is-invalid', !value);
     if (!country || !value) return;
     const input = { countryId: country.id, text: value };
-    ctx.update(fact ? updateFact(ctx.state, fact, input) : addFact(ctx.state, input, Date.now()));
-    dialog.close();
+    ctx.update(fact ? updateFact(ctx.state, fact, input, ctx.builtInById.get(fact.id)) : addFact(ctx.state, input, Date.now()));
+    allowClose();
     onSaved(country.id);
   };
 
@@ -179,13 +183,33 @@ function openForm(ctx, fact, onSaved) {
         h('p', { class: 'field-hint' }, 'Пишите без названия страны: «Эта страна…», «В этой стране…».')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить'),
-        h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => dialog.close() }, 'Отмена'))));
+        h('button', { class: 'btn btn-ghost', type: 'button', onClick: () => allowClose() }, 'Отмена'))));
 
-  dialog.addEventListener('close', () => dialog.remove());
+  let closingAllowed = false;
+  const allowClose = () => {
+    closingAllowed = true;
+    dialog.close();
+  };
+
+  const initial = { country: countryInput.value, text: text.value };
+  const isEdited = () => countryInput.value !== initial.country || text.value !== initial.text;
+  const closeUnlessEdited = () => {
+    if (!isEdited() || confirm('Закрыть без сохранения?')) allowClose();
+  };
+
+  // Изменённая форма, закрытая в обход сохранения, «Отмены» и подтверждения, открывается снова.
+  dialog.addEventListener('close', () => {
+    if (!closingAllowed && isEdited()) dialog.showModal();
+    else dialog.remove();
+  });
+  dialog.addEventListener('cancel', e => {
+    e.preventDefault();
+    closeUnlessEdited();
+  });
   dialog.addEventListener('click', e => {
     const r = dialog.getBoundingClientRect();
     const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    if (e.target === dialog && outside) dialog.close();
+    if (e.target === dialog && outside) closeUnlessEdited();
   });
   document.body.append(dialog);
   dialog.showModal();

@@ -1,6 +1,6 @@
 import { COUNTRIES } from '../data/countries.js';
 import { FACTS } from '../data/facts.js';
-import { loadState, saveState } from './core/store.js';
+import { loadState, saveState, STORAGE_KEY } from './core/store.js';
 import { mergeFacts } from './core/catalog.js';
 import { renderHome } from './ui/home.js';
 import { renderQuiz } from './ui/quiz.js';
@@ -11,6 +11,7 @@ const root = document.getElementById('screen');
 const ctx = {
   countries: COUNTRIES,
   countryById: new Map(COUNTRIES.map(c => [c.id, c])),
+  builtInById: new Map(FACTS.map(f => [f.id, f])),
   state: loadState(localStorage),
   session: null,
   question: null,
@@ -21,9 +22,6 @@ const ctx = {
   update(newState) {
     this.state = newState;
     saveState(localStorage, newState);
-  },
-  go(route) {
-    location.hash = route;
   },
   rerender() {
     render();
@@ -47,14 +45,33 @@ function render() {
 }
 
 window.addEventListener('hashchange', render);
+// Состояние берётся свежим после сохранения в другой открытой копии приложения.
+window.addEventListener('storage', e => {
+  if (e.key === STORAGE_KEY) ctx.state = loadState(localStorage);
+});
+// Страница, вернувшаяся из фона или из кеша истории, событий storage могла не получить.
+const reloadState = () => {
+  ctx.state = loadState(localStorage);
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') reloadState();
+});
+window.addEventListener('pageshow', e => {
+  if (e.persisted) reloadState();
+});
 render();
 
 // Локально service worker мешает видеть правки, поэтому включается только параметром ?sw.
-if ('serviceWorker' in navigator && (location.hostname !== 'localhost' || location.search.includes('sw'))) {
+const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+if ('serviceWorker' in navigator && (!isLocal || new URLSearchParams(location.search).has('sw'))) {
   // Новая версия показывается сразу после установки, без повторного запуска приложения.
   if (navigator.serviceWorker.controller) {
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
   }
-  navigator.serviceWorker.register('sw.js');
+  navigator.serviceWorker.register('sw.js').then(registration => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') registration.update().catch(() => {});
+    });
+  }).catch(() => {});
 }
 navigator.storage?.persist?.();

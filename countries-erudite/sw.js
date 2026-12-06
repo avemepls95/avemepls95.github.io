@@ -1,4 +1,4 @@
-const VERSION = '20261201180858';
+const VERSION = '20261206072556';
 // На avemepls95.github.io живут и другие сайты, поэтому кеши различаются префиксом.
 const PREFIX = 'countries-erudite-';
 const CACHE = `${PREFIX}${VERSION}`;
@@ -28,8 +28,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', event => {
-  // GitHub Pages разрешает браузеру кешировать файлы на 10 минут, а новой версии нужны свежие файлы.
-  const requests = FILES.map(file => new Request(file, { cache: 'reload' }));
+  // Параметр v обходит кеш CDN GitHub Pages, cache: 'reload' обходит кеш браузера (max-age=600).
+  const requests = FILES.map(file => new Request(`${file}?v=${VERSION}`, { cache: 'reload' }));
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(requests)).then(() => self.skipWaiting()));
 });
 
@@ -43,5 +43,9 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(caches.match(event.request, { ignoreSearch: true }).then(cached => cached ?? fetch(event.request)));
+  event.respondWith(
+    caches.open(CACHE)
+      .then(cache => cache.match(event.request, { ignoreSearch: true }))
+      .then(cached => cached ?? fetch(event.request)),
+  );
 });
