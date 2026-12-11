@@ -1,84 +1,73 @@
 /* Светлая тема по умолчанию, тёмная включается в справке («Оформление»). */
 :root {
   color-scheme: light;
-  --ground: #f3f0eb;
+  --ground: #ffffff;
   --card: #ffffff;
-  --card-2: #f8f6f2;
-  --ink: #2b2824;
-  --ink-2: #5e5850;
-  --ink-3: #6b645a;
-  --rule: #ece7df;
-  --line: #d8d1c6;
-  --press: #f3efe9;
-  --chip: #efebe4;
-  --accent: #2f6f72;
-  --accent-ink: #ffffff;
-  --accent-ink-2: rgb(255 255 255 / 0.88);
-  --accent-soft: #e5f0ef;
-  --accent-text: #2a6366;
-  --bar: #2b5b5e;
+  --card-2: #f7f7f5;
+  --ink: #1f2023;
+  --ink-2: #4a4c52;
+  --ink-3: #6b6d73;
+  --rule: #ececea;
+  --line: #d9d9d6;
+  --press: #f0f0ee;
+  --chip: #f0f0ee;
+  --accent: #e4691f;
+  --accent-ink: #2a1405;
+  --accent-soft: #fff4ec;
+  --accent-text: #b04a0c;
+  --select: #ffd9bf;
+  --bar: #2b2a29;
   --bar-ink: #ffffff;
-  --bar-ink-2: rgb(255 255 255 / 0.74);
-  --train: #fbe7df;
-  --train-ink: #a03f29;
-  --sticker: #fcf2d2;
-  --sticker-edge: #e9cd77;
-  --sticker-tag: #f5e2a6;
-  --sticker-ink-2: #75580f;
-  --coffee: #f5ede4;
-  --coffee-ink: #7a5638;
+  --bar-ink-2: #c9c6c2;
+  --bar-btn: rgb(255 255 255 / 0.1);
   --danger: #f4d9d3;
   --danger-ink: #9a3322;
-  --toast: #2f2c28;
-  --toast-ink: #f6f2ec;
-  --toast-act: #ffd98a;
-  --shadow-card: 0 1px 2px rgb(64 48 24 / 0.06), 0 4px 14px rgb(64 48 24 / 0.05);
-  --shadow-float: 0 8px 26px rgb(40 30 18 / 0.22);
+  --toast: #2b2a29;
+  --toast-ink: #f6f4f1;
+  --toast-act: #ffb27d;
+  /* Карточки без тени: тонкая рамка цвета линейки снаружи, размеры не меняются. */
+  --shadow-card: 0 0 0 1px var(--rule);
+  --shadow-float: 0 8px 26px rgb(30 28 26 / 0.22);
   --f-ui: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --f-num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-num: var(--f-ui);
+  --f-serif: ui-serif, "New York", "Iowan Old Style", "Charter", Georgia, serif;
+  --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --gut: 10px;
   --pad: 14px;
-  --r-card: 18px;
-  --r: 12px;
-  --bar-h: 52px;
+  --r-card: 12px;
+  --r: 8px;
+  --r-tag: 4px;
+  --bar-h: 56px;
   --top: calc(env(safe-area-inset-top) + var(--bar-h));
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #131211;
-  --card: #1f1d1b;
-  --card-2: #252320;
-  --ink: #ece7e0;
-  --ink-2: #c4bcb2;
-  --ink-3: #a39b91;
-  --rule: #2f2c29;
-  --line: #45403b;
-  --press: #2a2724;
-  --chip: #2e2b28;
-  --accent: #6cb2b4;
-  --accent-ink: #0d2526;
-  --accent-ink-2: rgb(13 37 38 / 0.86);
-  --accent-soft: #1b3132;
-  --accent-text: #8fcfd1;
-  --bar: #16302f;
+  --ground: #141312;
+  --card: #1d1c1b;
+  --card-2: #252422;
+  --ink: #eeeae5;
+  --ink-2: #bdb7af;
+  --ink-3: #a29b92;
+  --rule: #2e2c2a;
+  --line: #45413d;
+  --press: #2c2a28;
+  --chip: #2c2a28;
+  --accent: #f08a4b;
+  --accent-ink: #2a1405;
+  --accent-soft: #34211a;
+  --accent-text: #f5a06b;
+  --select: #6a3a1c;
+  --bar: #0f0e0e;
   --bar-ink: #f1ede7;
-  --bar-ink-2: rgb(241 237 231 / 0.7);
-  --train: #3d2620;
-  --train-ink: #f2a993;
-  --sticker: #383019;
-  --sticker-edge: #8a7333;
-  --sticker-tag: #4f4320;
-  --sticker-ink-2: #e8cc7f;
-  --coffee: #2f2721;
-  --coffee-ink: #d9b797;
+  --bar-ink-2: #bdb7af;
+  --bar-btn: rgb(255 255 255 / 0.08);
   --danger: #4a2520;
   --danger-ink: #f4b1a3;
   --toast: #f1ede7;
   --toast-ink: #24211e;
-  --toast-act: #2a6366;
-  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.03);
+  --toast-act: #b04a0c;
   --shadow-float: 0 8px 26px rgb(0 0 0 / 0.55);
 }
 
@@ -105,7 +94,7 @@ body {
   caret-color: var(--accent);
 }
 
-::selection { background: var(--sticker-tag); color: var(--ink); }
+::selection { background: var(--select); color: var(--ink); }
 
 button, select, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
@@ -115,6 +104,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bar :focus-visible { outline-color: var(--bar-ink); }
+/* Ночью графитовая полоса почти сливается с фоном, её отделяет линия. */
+:root[data-theme="dark"] .bar { box-shadow: 0 1px 0 var(--rule); }
 .day :focus-visible, .f-list :focus-visible { outline-offset: -2px; }
 
 [hidden] { display: none !important; }
@@ -146,16 +137,17 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   min-width: 0;
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 6px 0;
+  gap: 6px;
+  padding: 12px 0;
   cursor: pointer;
 }
 .week-n {
-  font: 650 19px/1 var(--f-num);
+  font: 600 21px/1 var(--f-serif);
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 .week-r {
-  font: 500 15px/1 var(--f-num);
+  font: 400 12px/1 var(--f-mono);
   color: var(--bar-ink-2);
   white-space: nowrap;
   overflow: hidden;
@@ -181,11 +173,13 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 10px;
+  background: var(--bar-btn);
   color: var(--bar-ink);
 }
-.icon-btn svg { width: 23px; height: 23px; }
-.icon-btn:active { background: rgb(255 255 255 / 0.12); }
+.icon-btn + .icon-btn { margin-left: 2px; }
+.icon-btn svg { width: 21px; height: 21px; stroke-width: 1.6; }
+.icon-btn:active { background: rgb(255 255 255 / 0.18); }
 
 .back {
   display: flex;
@@ -195,7 +189,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   margin-left: -8px;
   padding-right: 12px;
   text-decoration: none;
-  font: 600 18px/1 var(--f-num);
+  font: 600 20px/1 var(--f-serif);
 }
 .back svg { width: 24px; height: 24px; }
 .back:active { opacity: 0.6; }
@@ -207,13 +201,13 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   height: 44px;
   margin-left: auto;
   padding: 0 10px;
-  border-radius: 12px;
+  border-radius: 10px;
   color: var(--bar-ink);
   text-decoration: none;
   font: 600 16px/1 var(--f-ui);
 }
 .bar-link svg { width: 21px; height: 21px; }
-.bar-link:active { background: rgb(255 255 255 / 0.12); }
+.bar-link:active { background: rgb(255 255 255 / 0.18); }
 
 /* Лента дней */
 
@@ -227,14 +221,14 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   padding: 22px 4px 0 6px;
   color: var(--ink-2);
 }
-.wk-t { margin: 0; font: 650 15px/1.2 var(--f-num); }
+.wk-t { margin: 0; font: 600 16px/1.2 var(--f-serif); }
 .wk-w { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
 .wk-w input {
   width: 62px;
   height: 34px;
   padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r);
   background: var(--card);
   color: var(--ink);
   font: 600 16px/1 var(--f-num);
@@ -252,52 +246,45 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   overflow: hidden;
 }
 .wk + .day { margin-top: 10px; }
-.day.is-today { box-shadow: 0 0 0 2px var(--accent), var(--shadow-card); }
+.day.is-today { box-shadow: 0 0 0 2px var(--accent); }
 
 .day-head {
   position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto 40px;
-  grid-template-areas: "date title total copy" "date sub sub sub";
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 4px;
-  padding: 10px 4px 10px var(--pad);
-  border-bottom: 1px solid var(--rule);
-}
-.day-head.no-date {
   grid-template-columns: minmax(0, 1fr) auto 40px;
   grid-template-areas: "title total copy" "sub sub sub";
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  padding: 9px 4px 10px var(--pad);
+  border-bottom: 1px solid var(--rule);
 }
-.is-today .day-head { background: var(--accent-soft); border-bottom-color: transparent; }
+.is-today .day-head { background: var(--accent-soft); }
+/* Свёрнутый прошедший день: заголовок в одну строку, без тренировки и воды. */
+.is-brief .day-head { grid-template-areas: "title total copy"; padding-bottom: 9px; }
+.is-brief .d-sub { display: none; }
 
 .d-toggle { position: absolute; inset: 0; width: 100%; }
-.d-date {
-  grid-area: date;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  height: 48px;
-  border-radius: 13px;
-  background: var(--chip);
-  pointer-events: none;
-}
-.d-num { font: 650 21px/1 var(--f-num); font-variant-numeric: tabular-nums; }
-.d-mon { margin-top: 3px; font: 500 11.5px/1 var(--f-ui); color: var(--ink-3); }
-.is-today .d-date { background: var(--accent); color: var(--accent-ink); }
-.is-today .d-mon { color: var(--accent-ink-2); }
 .d-title {
   grid-area: title;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
   min-width: 0;
-  font: 650 17px/1.2 var(--f-num);
+  font: 600 20px/1.2 var(--f-serif);
+  letter-spacing: -0.01em;
   pointer-events: none;
 }
-.d-title .d-wd { color: var(--ink-3); font-weight: 500; }
+/* Если дата не помещается рядом с названием, она переходит на строку ниже. */
+.d-title > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.d-title .d-wd {
+  font: 400 12px/1.2 var(--f-mono);
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
 .is-today .d-title > span:first-child { color: var(--accent-text); }
-.d-more { width: 16px; height: 16px; flex: none; color: var(--ink-3); transition: transform 200ms var(--ease); }
+.d-more { display: inline-block; width: 16px; height: 16px; margin-left: 4px; vertical-align: -4px; color: var(--ink-3); transition: transform 200ms var(--ease); }
 .day:not(.is-brief) .d-more { transform: rotate(180deg); }
 .d-sub {
   grid-area: sub;
@@ -319,10 +306,10 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   text-overflow: ellipsis;
   vertical-align: top;
   white-space: nowrap;
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: var(--train);
-  color: var(--train-ink);
+  padding: 1px 7px;
+  border-radius: var(--r-tag);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
   font: 600 12.5px/1.5 var(--f-ui);
 }
 .d-water { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
@@ -336,14 +323,8 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   white-space: nowrap;
   pointer-events: none;
 }
-.d-total b { font: 650 19px/1.15 var(--f-num); font-variant-numeric: tabular-nums; }
-.d-total small { font-size: 12.5px; color: var(--ink-3); }
-.d-total.is-changed b {
-  padding: 0 7px;
-  border-radius: 9px;
-  background: var(--sticker);
-  box-shadow: inset 0 0 0 1px var(--sticker-edge);
-}
+.d-total b { font: 650 18px/1.15 var(--f-num); font-variant-numeric: tabular-nums; }
+.d-total small { font-size: 13px; color: var(--ink-3); }
 .d-was {
   font: 500 13px/1 var(--f-num);
   font-variant-numeric: tabular-nums;
@@ -359,27 +340,28 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   margin: -12px -2px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 10px;
   color: var(--ink-3);
 }
-.copy svg { width: 21px; height: 21px; }
+.copy svg { width: 20px; height: 20px; stroke-width: 1.6; }
 .copy:active { background: var(--press); }
 .copy.is-done { color: var(--accent); }
 
 /* Строки приёмов пищи */
 
-.meals { list-style: none; margin: 0; padding: 3px 0; }
+.meals { list-style: none; margin: 0; padding: 0; }
 .meal { position: relative; }
 .meal + .meal::before {
   content: "";
   position: absolute;
+  z-index: 1;
   top: 0;
-  left: var(--pad);
-  right: var(--pad);
+  left: 0;
+  right: 0;
   border-top: 1px solid var(--rule);
 }
-.meal.is-edited::before, .meal.is-edited + .meal::before,
-.meal.is-open::before, .meal.is-open + .meal::before { display: none; }
+/* Раскрытая строка вместе с рецептом или редактором лежит на подложке. */
+.meal.is-open { background: var(--card-2); }
 
 .meal-row {
   position: relative;
@@ -400,7 +382,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   align-items: center;
   justify-content: flex-end;
   padding-right: 18px;
-  border-radius: 13px;
+  border-radius: var(--r);
   background: var(--danger);
   color: var(--danger-ink);
   font: 600 14.5px/1 var(--f-ui);
@@ -408,33 +390,28 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 }
 .meal.is-swiping > .m-swipe { visibility: visible; }
 .meal.is-swiping > .meal-row { background: var(--card); user-select: none; -webkit-user-select: none; }
-/* Подложка строки: наклейка правки, нажатие и раскрытие. */
+/* Подложка нажатой строки. */
 .meal-row::before {
   content: "";
   position: absolute;
-  inset: 3px 6px;
+  inset: 0;
   z-index: -1;
-  border-radius: 13px;
-  background: var(--sticker);
+  background: var(--press);
   opacity: 0;
-  transition: opacity 240ms var(--ease);
 }
-.is-edited > .meal-row::before { opacity: 1; }
-.meal:not(.is-edited) > .meal-row:active::before,
-.meal.is-open:not(.is-edited) > .meal-row::before { background: var(--press); opacity: 1; transition: none; }
-.no-anim, .no-anim::before { transition: none !important; }
+.meal:not(.is-open) > .meal-row:active::before { opacity: 1; }
 
 .m-time {
   display: grid;
-  font: 600 15px/1.4 var(--f-num);
+  font: 600 14px/21px var(--f-mono);
   font-variant-numeric: tabular-nums;
 }
 .m-time span:first-child { justify-self: start; }
-.m-time .alt { color: var(--ink-3); font-weight: 500; font-size: 14px; }
+.m-time .alt { color: var(--ink-3); font-weight: 400; font-size: 13px; }
 .is-next .m-time span:first-child {
-  margin: 0 -6px;
-  padding: 0 6px;
-  border-radius: 7px;
+  margin: 0 -4px;
+  padding: 0 4px;
+  border-radius: var(--r-tag);
   background: var(--accent);
   color: var(--accent-ink);
 }
@@ -444,42 +421,41 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   display: inline-block;
   margin-right: 5px;
   padding: 3px 5px 2px;
-  border-radius: 6px;
-  background: var(--chip);
-  color: var(--ink-3);
-  font: 600 11.5px/1 var(--f-num);
-  letter-spacing: 0.02em;
+  border-radius: var(--r-tag);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font: 600 11.5px/1 var(--f-mono);
   vertical-align: 1px;
 }
-.is-edited > .meal-row .m-sku { background: var(--sticker-tag); color: var(--sticker-ink-2); }
 .m-name { display: none; }
-.m-empty { color: var(--ink-3); font-style: italic; }
-.m-extra { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.m-empty { color: var(--ink-3); font: italic 16px/1.3 var(--f-serif); }
+.m-extra { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; }
 .m-extra:empty { display: none; }
 .coffee {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 10px 2px 7px;
-  border-radius: 999px;
-  background: var(--coffee);
-  color: var(--coffee-ink);
+  gap: 5px;
+  color: var(--ink-2);
   font-size: 13px;
   line-height: 1.45;
   white-space: nowrap;
 }
 .coffee svg { width: 15px; height: 15px; flex: none; }
+.coffee b { color: var(--ink); }
+/* Ярлык правки, добавленного приёма пищи и обмена: цвет строки не меняется. */
 .m-from {
   display: inline-block;
   margin-left: 6px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--sticker-tag);
-  color: var(--sticker-ink-2);
-  font: 600 12px/1.6 var(--f-ui);
+  padding: 0 6px;
+  border-radius: var(--r-tag);
+  background: var(--chip);
+  color: var(--ink-2);
+  font: 600 11px/18px var(--f-mono);
   white-space: nowrap;
   vertical-align: 1px;
 }
+/* На подложке раскрытой строки плашка ярлыка сливается с фоном, её обводит линия. */
+.meal.is-open .m-from { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 
 .m-dish { display: block; }
 .m-dish + .m-dish { margin-top: 4px; }
@@ -502,10 +478,10 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   height: 40px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 10px;
   color: var(--ink-3);
 }
-.m-copy svg { width: 18px; height: 18px; }
+.m-copy svg { width: 18px; height: 18px; stroke-width: 1.6; }
 .m-copy:active { background: var(--press); }
 .m-copy.is-done { color: var(--accent); }
 .meal.is-swiping > .m-copy, .meal:has(> .editor) > .m-copy, body.is-swapping .m-copy { visibility: hidden; }
@@ -519,9 +495,20 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 /* Краткий вид прошедших дней */
 
 .is-brief .m-body, .is-brief .m-extra, .is-brief .m-time .alt, .is-brief .m-was, .is-brief .m-copy, .is-brief .m-copy-space { display: none; }
-.is-brief .m-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
-.is-brief .meal-row { padding-top: 7px; padding-bottom: 7px; }
-.is-brief .m-time, .is-brief .m-price b { font-size: 14.5px; color: var(--ink-2); }
+/* В свёрнутом дне правку отмечает тот же ярлык после названия блюда. */
+.is-brief .m-name { display: flex; align-items: baseline; min-width: 0; }
+.is-brief .m-nm {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font: italic 16px/21px var(--f-serif);
+}
+.is-brief .m-name .m-from { flex: none; }
+.is-brief .meal-row { padding-top: 6px; padding-bottom: 6px; }
+.is-brief .m-time { font-weight: 400; color: var(--ink-3); }
+.is-brief .m-price b { font-size: 15px; color: var(--ink-2); }
 
 /* «Добавить приём пищи» под приёмами пищи дня: плюс в колонке времени, подпись в колонке состава. */
 
@@ -541,11 +528,10 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   content: "";
   position: absolute;
   top: 0;
-  left: var(--pad);
-  right: var(--pad);
+  left: 0;
+  right: 0;
   border-top: 1px solid var(--rule);
 }
-.day:has(> .meals > .meal:last-child:is(.is-edited, .is-open)) > .add-meal::before { display: none; }
 .add-meal svg { width: 18px; height: 18px; stroke-width: 2; color: var(--accent-text); }
 .add-meal:active { background: var(--press); }
 .is-brief .add-meal, body.is-swapping .add-meal { display: none; }
@@ -560,13 +546,13 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   animation: reveal 220ms var(--ease);
 }
 .meal-panel p { margin: 0 0 6px; }
-.p-title { color: var(--ink); font-weight: 600; font-size: 15px; }
+.meal-panel .p-title { margin-bottom: 4px; color: var(--ink); font: 600 20px/1.25 var(--f-serif); letter-spacing: -0.01em; }
 .p-note { font-style: italic; }
-.p-orig { padding: 8px 10px; border-radius: 12px; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink-2); }
+.p-orig { padding: 8px 10px; border-radius: var(--r); background: var(--card); box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink-2); }
 .p-orig b { display: block; margin-bottom: 2px; font: 600 12px/1.3 var(--f-ui); color: var(--ink-3); }
 .p-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .p-dish + .p-dish { margin-top: 16px; }
-.p-dish + .p-meal { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.p-dish + .p-meal { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .p-meal:empty { display: none; }
 .p-meal > :first-child { margin-top: 0; }
 .p-actions .btn svg { width: 16px; height: 16px; stroke-width: 2; }
@@ -584,7 +570,8 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   min-height: 40px;
   padding: 0 15px;
   border-radius: var(--r);
-  background: var(--chip);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink);
   font: 600 15px/1 var(--f-ui);
   white-space: nowrap;
@@ -592,7 +579,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 }
 .btn svg { width: 17px; height: 17px; }
 .btn:active { filter: brightness(0.95); }
-.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
 .btn:disabled { opacity: 0.45; filter: none; }
 .btn.is-done { color: var(--accent-text); }
 
@@ -623,7 +610,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   border-radius: var(--r);
   background: var(--card);
   color: var(--ink);
-  font: 500 16px/1 var(--f-ui);
+  font: 600 16px/1 var(--f-serif);
   text-overflow: ellipsis;
   -webkit-appearance: none;
   appearance: none;
@@ -678,14 +665,14 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   appearance: none;
 }
 .meal:has(> .ed-time) .m-time span:first-child {
-  margin: -2px -6px;
-  padding: 2px 6px;
-  border-radius: 8px;
+  margin: -2px -4px;
+  padding: 2px 4px;
+  border-radius: var(--r-tag);
   background: var(--card);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
-.is-brief .ed-time { height: 35px; }
+.is-brief .ed-time { height: 33px; }
 .meal:has(> .ed-time:active) .m-time span:first-child { background: var(--press); }
 .meal:has(> .ed-time:focus-visible) .m-time span:first-child { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ed-day { font-size: 13px; color: var(--ink-3); }
@@ -706,9 +693,9 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   list-style: none;
   margin: 0;
   padding: 0;
-  border-radius: 14px;
-  background: var(--card-2);
-  box-shadow: inset 0 0 0 1px var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--card);
   overflow: hidden;
 }
 .ed-items:empty { display: none; }
@@ -736,13 +723,13 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   gap: 8px;
   min-height: 50px;
   padding: 5px 10px 5px 12px;
-  background: var(--card-2);
+  background: var(--card);
   touch-action: pan-y;
 }
 .ed-item.is-swiping .ed-row { user-select: none; -webkit-user-select: none; }
 .ed-name { min-width: 0; font-size: 14.5px; line-height: 1.25; color: var(--ink); overflow-wrap: break-word; }
 .ed-title { display: block; }
-.ed-k { display: block; margin-top: 2px; font: 500 12.5px/1.2 var(--f-num); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
+.ed-k { display: block; margin-top: 2px; font: 400 11.5px/1.2 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ink-3); white-space: nowrap; }
 .ed-item.is-changed .ed-k { color: var(--ink-2); font-weight: 600; }
 .ed-restore { display: none; min-height: 36px; padding: 0 13px; font-size: 14.5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .ed-item.is-removed .ed-title { color: var(--ink-3); text-decoration: line-through; }
@@ -777,18 +764,23 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   width: 100%;
   min-height: 46px;
   padding: 0 12px;
-  border-radius: 14px;
-  background: var(--card-2);
+  border-radius: var(--r);
+  background: var(--card);
   box-shadow: inset 0 0 0 1px var(--rule);
-  color: var(--ink-2);
-  font: 500 14.5px/1.2 var(--f-ui);
+  color: var(--accent-text);
+  font: 600 14.5px/1.2 var(--f-ui);
   text-align: left;
 }
 .ed-add-open svg { width: 17px; height: 17px; flex: none; stroke-width: 2; color: var(--accent-text); }
 .ed-add-open:active { background: var(--press); }
 /* Под продуктами «Добавить продукт» стоит последней строкой их списка. */
-.ed-items:not(:empty):has(+ .ed-add > .ed-add-open:not([hidden])) { border-radius: 14px 14px 0 0; }
-.ed-items:not(:empty) + .ed-add > .ed-add-open { border-radius: 0 0 14px 14px; box-shadow: inset 0 1px var(--rule); }
+.ed-items:not(:empty):has(+ .ed-add > .ed-add-open:not([hidden])) { border-radius: var(--r) var(--r) 0 0; }
+.ed-items:not(:empty) + .ed-add > .ed-add-open {
+  border: 1px solid var(--rule);
+  border-top: 0;
+  border-radius: 0 0 var(--r) var(--r);
+  box-shadow: none;
+}
 .ed-add-form { margin-top: 10px; }
 .ed-text { margin-top: 10px; }
 .ed-links { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 2px 0 0 -6px; }
@@ -799,27 +791,30 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   gap: 5px;
   min-height: 40px;
   padding: 0 6px;
-  border-radius: 10px;
-  color: var(--ink-2);
+  border-radius: var(--r);
+  color: var(--accent-text);
   font: 500 14.5px/1 var(--f-ui);
   white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 4px;
 }
 .ed-link svg { width: 16px; height: 16px; flex: none; stroke-width: 2; color: var(--accent-text); }
 .ed-link:active { background: var(--press); }
 .ed-blocks.is-multi .ed-block-add, .ed-blocks:not(.is-multi) + .ed-more { display: none; }
 .ed-more { margin: 8px 0 0 -6px; }
 .ed-blocks:not(.is-multi) .ed-head { display: none; }
-.ed-blocks.is-multi .ed-block { border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.ed-blocks.is-multi .ed-block { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); }
 .ed-blocks.is-multi .ed-block + .ed-block { margin-top: 10px; }
 .ed-blocks.is-multi .ed-body { padding: 2px 12px 12px; }
 .ed-blocks.is-multi .ed-block:not(.is-open) > .ed-body { display: none; }
-.ed-head { display: grid; gap: 3px; width: 100%; min-height: 52px; padding: 12px; border: 0; border-radius: 15px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ed-head { display: grid; gap: 3px; width: 100%; min-height: 52px; padding: 12px; border: 0; border-radius: 11px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .ed-head:active { background: var(--press); }
 .ed-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ed-head-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ed-head .m-sku { margin-right: 0; }
 .ed-head .m-sku:empty { display: none; }
-.ed-head-name { flex: 1; min-width: 0; overflow: hidden; font-size: 15px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.ed-head-name { flex: 1; min-width: 0; overflow: hidden; font: 600 16px/1.25 var(--f-serif); white-space: nowrap; text-overflow: ellipsis; }
 .ed-head-kcal { font: 600 16px var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ed-head-kcal small { margin-left: 3px; font: 500 12.5px var(--f-ui); color: var(--ink-3); }
 .ed-head-more { width: 16px; height: 16px; flex: none; color: var(--ink-3); transition: transform 200ms var(--ease); }
@@ -830,8 +825,8 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   display: grid;
   gap: 10px;
   padding: 10px 12px 12px;
-  border-radius: 14px;
-  background: var(--card-2);
+  border-radius: var(--r);
+  background: var(--card);
   box-shadow: inset 0 0 0 1px var(--rule);
 }
 .ed-keep { margin-top: 12px; }
@@ -948,13 +943,16 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 .stepper input:focus-visible { outline: none; }
 .stepper:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .stepper .unit { min-width: 18px; font-size: 13px; color: var(--ink-3); }
-.ed-item.is-changed .stepper { background: var(--sticker); box-shadow: inset 0 0 0 1px var(--sticker-edge); }
+.ed-item.is-changed .stepper { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ed-item.is-changed .stepper:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.ed-item.is-changed .stepper input { color: var(--accent-text); }
 
 .ed-missing {
   margin: 8px 0;
   padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--sticker);
+  border-radius: var(--r);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink);
   font-size: 13.5px;
 }
@@ -966,7 +964,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   height: 38px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r);
   background: var(--card);
   color: var(--ink);
   font: 600 16px/1 var(--f-num);
@@ -981,7 +979,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   min-height: 84px;
   padding: 9px 11px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r);
   background: var(--card);
   color: var(--ink);
   font: 16px/1.4 var(--f-ui);
@@ -1001,10 +999,10 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   gap: 12px;
   margin: 8px max(var(--gut), env(safe-area-inset-right)) 0 max(var(--gut), env(safe-area-inset-left));
   padding: 8px 8px 8px 14px;
-  border-radius: 16px;
-  background: var(--sticker);
+  border-radius: var(--r-card);
+  background: var(--card);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--sticker-edge), var(--shadow-float);
+  box-shadow: inset 0 0 0 2px var(--accent), var(--shadow-float);
 }
 .swapbar p { flex: 1; margin: 0; font-size: 14px; line-height: 1.35; }
 .swapbar b { font-weight: 600; }
@@ -1014,12 +1012,11 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   content: "";
   position: absolute;
   inset: 3px 6px;
-  border-radius: 13px;
+  border-radius: var(--r);
   pointer-events: none;
 }
 body.is-swapping .meal.is-match > .meal-row::after { border: 1.5px dashed var(--accent); }
-body.is-swapping .meal.is-source > .meal-row::before { opacity: 1; background: var(--sticker); }
-body.is-swapping .meal.is-source > .meal-row::after { border: 2px solid var(--sticker-edge); }
+body.is-swapping .meal.is-source > .meal-row::after { border: 2px solid var(--accent); }
 body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
 
 /* Кнопка «Сегодня» и сообщения */
@@ -1031,7 +1028,7 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
   z-index: 25;
   transform: translateX(-50%);
   padding: 12px 20px;
-  border-radius: 999px;
+  border-radius: var(--r-card);
   background: var(--accent);
   color: var(--accent-ink);
   font: 600 15px/1 var(--f-ui);
@@ -1052,7 +1049,7 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
   gap: 12px;
   min-height: 50px;
   padding: 6px 6px 6px 16px;
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--toast);
   color: var(--toast-ink);
   box-shadow: var(--shadow-float);
@@ -1062,7 +1059,7 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
 .toast button {
   min-height: 38px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--r);
   color: var(--toast-act);
   font: 600 15px/1 var(--f-ui);
 }
@@ -1097,9 +1094,9 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
   flex: none;
   min-height: 36px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: var(--r);
   background: var(--card);
-  box-shadow: var(--shadow-card);
+  box-shadow: inset 0 0 0 1px var(--line);
   font: 600 14px/1 var(--f-ui);
   white-space: nowrap;
 }
@@ -1109,14 +1106,15 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
 .r-intro, .f-intro { margin: 6px 4px 0; font-size: 14px; color: var(--ink-2); }
 .r-group h2, .prose h2 {
   margin: 28px 4px 10px;
-  font: 650 20px/1.2 var(--f-num);
+  font: 600 22px/1.2 var(--f-serif);
+  letter-spacing: -0.01em;
 }
 .r-note { margin: 0 4px 10px; font-size: 14px; color: var(--ink-2); }
 .r-list, .f-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
@@ -1125,14 +1123,13 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
 .recipe + .recipe { border-top: 1px solid var(--rule); }
 .r-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; margin: 0; }
 .r-code {
-  padding: 3px 6px 2px;
-  border-radius: 6px;
-  background: var(--chip);
-  color: var(--ink-3);
-  font: 600 12px/1 var(--f-num);
-  letter-spacing: 0.02em;
+  padding: 3px 5px 2px;
+  border-radius: var(--r-tag);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font: 600 12px/1 var(--f-mono);
 }
-.r-name { font-weight: 600; font-size: 16px; line-height: 1.3; }
+.r-name { font: 600 17px/1.3 var(--f-serif); }
 .r-kcal { font: 600 17px/1 var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .r-kcal small { margin-left: 3px; font: 400 12.5px/1 var(--f-ui); color: var(--ink-3); }
 .r-comp { margin: 6px 0 0; font-size: 15px; }
@@ -1209,7 +1206,7 @@ button.dish-row:active { background: var(--press); }
   gap: 10px;
   margin: 0 0 12px;
   padding: 12px var(--pad) 14px;
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--card);
   box-shadow: var(--shadow-card);
 }
@@ -1221,12 +1218,12 @@ button.dish-row:active { background: var(--press); }
   gap: 8px;
   margin: 0 0 8px;
   padding: 0 12px;
-  border-radius: 14px;
+  border-radius: var(--r);
   background: var(--card);
-  box-shadow: var(--shadow-card);
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink-3);
 }
-.f-search:focus-within { box-shadow: var(--shadow-card), inset 0 0 0 2px var(--accent); }
+.f-search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .f-search svg { width: 18px; height: 18px; flex: none; }
 .f-search input {
   flex: 1;
@@ -1272,7 +1269,6 @@ button.dish-row:active { background: var(--press); }
   background: var(--card);
   touch-action: pan-y;
 }
-.f-item.is-edited > .f-row { background: var(--sticker); }
 .f-item.is-swiping > .f-row { user-select: none; -webkit-user-select: none; }
 .f-text { min-width: 0; }
 .f-name { display: block; max-width: 100%; font-size: 15.5px; line-height: 1.3; overflow-wrap: break-word; }
@@ -1281,13 +1277,13 @@ button.dish-row:active { background: var(--press); }
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r);
   background: var(--card);
   color: var(--ink);
   font-size: 16px;
 }
 .f-note { display: block; margin-top: 1px; font-size: 12.5px; color: var(--ink-3); }
-.f-item.is-edited .f-note { color: var(--sticker-ink-2); }
+.f-item.is-edited .f-note { color: var(--ink-2); }
 .f-item .f-was, .f-item .f-reset, .f-item.is-edited .f-def { display: none; }
 .f-item.is-edited .f-was { display: block; }
 .f-item.is-edited .f-reset { display: grid; }
@@ -1299,16 +1295,17 @@ button.dish-row:active { background: var(--press); }
   margin: -8px -10px -8px -8px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
-  color: var(--sticker-ink-2);
+  border-radius: var(--r);
+  color: var(--ink-2);
 }
 .f-reset svg { width: 19px; height: 19px; }
-.f-reset:active { background: var(--sticker-tag); }
+.f-reset:active { background: var(--press); }
 
 .prose { line-height: 1.5; }
 .prose h1 {
   margin: 18px 4px 6px;
-  font: 700 24px/1.2 var(--f-num);
+  font: 600 24px/1.2 var(--f-serif);
+  letter-spacing: -0.01em;
 }
 .prose .lead { margin: 0 4px 16px; color: var(--ink-2); font-size: 14px; }
 .prose p, .prose ul { margin: 0 4px 10px; max-width: 70ch; }
@@ -1316,10 +1313,10 @@ button.dish-row:active { background: var(--press); }
 .prose li { margin: 0 0 6px; }
 .prose li::marker { color: var(--ink-3); }
 .prose .note { font-size: 14px; color: var(--ink-2); font-style: italic; }
-.prose .callout { margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-card); }
+.prose .callout { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
 .prose bdi { font-family: var(--f-ui); }
 
-.table-wrap { overflow-x: auto; margin: 0 0 12px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-card); }
+.table-wrap { overflow-x: auto; margin: 0 0 12px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
 .prose table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; }
 .prose thead th {
   padding: 9px 10px 7px;
@@ -1341,20 +1338,20 @@ button.dish-row:active { background: var(--press); }
   gap: 2px;
   margin: 0 4px 8px;
   padding: 3px;
-  border-radius: 13px;
+  border-radius: var(--r);
   background: var(--chip);
 }
 .seg button {
   min-height: 36px;
   padding: 0 14px;
-  border-radius: 10px;
+  border-radius: 6px;
   color: var(--ink-2);
   font: 600 14.5px/1 var(--f-ui);
 }
-.seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 
 .data-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 4px 8px; }
-.disk h3 { margin: 22px 4px 4px; font: 650 16px/1.25 var(--f-num); }
+.disk h3 { margin: 22px 4px 4px; font: 600 18px/1.25 var(--f-serif); }
 .prose .disk-state { font-size: 14px; color: var(--ink-2); }
 .disk-err { color: var(--ink); }
 .disk-key { display: flex; gap: 8px; margin: 0 4px 8px; }
@@ -1382,8 +1379,8 @@ button.dish-row:active { background: var(--press); }
 /* iPhone mini и SE: три иконки и диапазон дат недели помещаются в полосу. */
 @media (max-width: 389px) {
   .icon-btn { width: 40px; }
-  .week { gap: 6px; }
-  .week-r { font-size: 14px; }
+  .week-r { font-size: 11px; }
+  .d-title { font-size: 19px; }
 }
 
 @media (min-width: 640px) {

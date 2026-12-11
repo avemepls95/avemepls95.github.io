@@ -21,7 +21,7 @@
   const WD_SHORT = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
   const LABELS = { B: "завтрак", M: "обед", S: "перекус", D: "ужин", E: "вечер", F: "десерт", K: "кино" };
   const PRE_TRAINING = new Set(["S4", "F4"]);
-  const BAR_COLOR = { light: "#2b5b5e", dark: "#16302f" };
+  const BAR_COLOR = { light: "#2b2a29", dark: "#0f0e0e" };
 
   const CODE_RE = /^\s*([A-Z]{1,2}\d{1,2})\s*·\s*/;
   // В правке ккал записаны по калорийности по умолчанию. Если ккал вписаны руками меньше, чем дают
@@ -475,7 +475,7 @@
   // «100 г» не разрывается на две строки.
   const nbspUnits = (html) => html.replace(UNIT_RE, (_, n, unit) => `${n}\xa0${unit.replace(". ", ".\xa0")}`);
 
-  // Кофе стоит под составом отдельной плашкой, чтобы было видно, сколько молока.
+  // Кофе стоит под составом отдельной строкой, чтобы было видно, сколько молока.
   const coffeeHtml = (c) => `<span class="coffee">${icon("i-cup")}<span>кофе + <b>${esc(c.ml)}\xa0мл</b> молока${c.fat ? ` ${esc(c.fat)}%` : ""}</span></span>`;
 
   // Строки приёма пищи из нескольких блюд: метка блюда, состав и ккал блюда, его название и кофе. Метка у блюда
@@ -505,7 +505,6 @@
     const recipe = p.code && recipes.get(p.code);
     const [t1, t2] = meal.time.split("/");
     const cls = ["meal"];
-    if (edit) cls.push("is-edited");
     if (meal.added) cls.push("is-added");
     if (meal.key === nextKey) cls.push("is-next");
     if (empty) cls.push("is-empty");
@@ -543,7 +542,7 @@
     return `<li class="${cls.join(" ")}" data-key="${esc(meal.key)}">
       ${strip}<button class="meal-row" type="button" aria-expanded="false">
         <span class="m-time"><span>${esc(t1)}</span>${t2 ? `<span class="alt">${esc(t2)}</span>` : ""}</span>
-        <span class="m-text"><span class="m-body">${body}</span><span class="m-name">${esc(name)}</span><span class="m-extra">${coffee.map(coffeeHtml).join("")}</span></span>
+        <span class="m-text"><span class="m-body">${body}</span><span class="m-name"><span class="m-nm">${esc(name)}</span>${from}</span><span class="m-extra">${coffee.map(coffeeHtml).join("")}</span></span>
         <span class="m-price">${price}${empty ? "" : `<span class="m-copy-space${price ? "" : " is-tall"}"></span>`}</span>
       </button>${copy}
     </li>`;
@@ -558,17 +557,19 @@
     if (isToday) cls.push("is-today");
     if (brief) cls.push("is-brief");
 
-    let date = "";
     let title;
     if (isBase) {
       title = `<span>${esc(day.name)}</span>`;
     } else {
       const d = dateOf(day.iso);
       const rel = relLabel(day.iso);
-      date = `<span class="d-date" aria-hidden="true"><span class="d-num">${d.getDate()}</span><span class="d-mon">${MON_SHORT[d.getMonth()]}</span></span>`;
-      title = rel ? `<span>${cap(rel)}</span><span class="d-wd">${WD_SHORT[d.getDay()]}</span>` : `<span>${cap(WD[d.getDay()])}</span>`;
+      const date = `${d.getDate()}\xa0${MON_SHORT[d.getMonth()]}`;
+      // Стрелка прошедшего дня стоит внутри даты, чтобы при переносе даты на вторую строку уйти вместе с ней.
+      const more = past ? `<svg class="d-more" aria-hidden="true"><use href="#i-down"/></svg>` : "";
+      title = rel
+        ? `<span>${cap(rel)}</span><span class="d-wd">${WD_SHORT[d.getDay()]}, ${date}${more}</span>`
+        : `<span>${cap(WD[d.getDay()])}</span><span class="d-wd">${date}${more}</span>`;
     }
-    if (past) title += `<svg class="d-more" aria-hidden="true"><use href="#i-down"/></svg>`;
 
     const load = day.load === "Отдых"
       ? `<span>Отдых${day.note ? ` · ${withHebrew(day.note)}` : ""}</span>`
@@ -583,10 +584,10 @@
     const toggle = past ? `<button class="d-toggle" type="button" data-toggle aria-expanded="${!brief}" aria-label="${esc(cap(what))}: состав"></button>` : "";
 
     return `<section class="${cls.join(" ")}" data-day="${esc(day.id)}" aria-label="${esc(cap(what))}">
-      <header class="day-head${isBase ? " no-date" : ""}">
-        ${toggle}${date}
+      <header class="day-head">
+        ${toggle}
         <span class="d-title">${title}</span>
-        <span class="d-total${changed ? " is-changed" : ""}">${changed ? `<s class="d-was"><span class="visually-hidden">в плане </span>${plan}</s>` : ""}<b>${total}</b><small>ккал</small></span>
+        <span class="d-total">${changed ? `<s class="d-was"><span class="visually-hidden">в плане </span>${plan}</s>` : ""}<b>${total}</b><small>ккал</small></span>
         <button class="copy" type="button" aria-label="Скопировать состав за день: ${esc(what)}">${icon("i-copy")}</button>
         <span class="d-sub">${load}${water}</span>
       </header>
@@ -1672,25 +1673,6 @@
     });
   }
 
-  function noAnim(li, fn) {
-    const row = li.querySelector(".meal-row");
-    row.classList.add("no-anim");
-    fn();
-    void row.offsetWidth;
-    row.classList.remove("no-anim");
-  }
-
-  // Наклейка проявляется на новой правке и гаснет при возврате к плану.
-  function animate(keys) {
-    for (const key of keys) {
-      const li = mealEl(key);
-      if (!li) continue;
-      if (edits[key]) noAnim(li, () => li.classList.remove("is-edited"));
-      else noAnim(li, () => li.classList.add("is-edited"));
-      requestAnimationFrame(() => li.classList.toggle("is-edited", Boolean(edits[key])));
-    }
-  }
-
   // Перерисовывает дни приёмов пищи keys и дни days, а после смены своей калорийности всю ленту и базовую неделю.
   function rerender(keys, anchorKey, days = []) {
     const anchor = anchorKey && mealEl(anchorKey);
@@ -1710,7 +1692,6 @@
       const after = mealEl(anchorKey);
       if (after) window.scrollBy(0, after.getBoundingClientRect().top - before);
     }
-    animate(keys);
   }
 
   /* Правка */

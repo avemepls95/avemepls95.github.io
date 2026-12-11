@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>План питания</title>
 <meta name="description" content="План питания и тренировок, недели 8–23 (12 октября 2026 - 31 января 2027)">
-<meta name="theme-color" content="#2b5b5e">
+<meta name="theme-color" content="#2b2a29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
     try { pref = JSON.parse(localStorage.getItem("np.v1.theme")) || "light"; } catch (e) {}
     var dark = pref === "dark" || (pref === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]').content = dark ? "#16302f" : "#2b5b5e";
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#0f0e0e" : "#2b2a29";
   })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
