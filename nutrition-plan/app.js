@@ -11,7 +11,8 @@
   const KCAL_KEY = "np.v1.kcal";
   const THEME_KEY = "np.v1.theme";
   const DISHES_KEY = "np.v1.dishes";
-  const DATA_KEYS = [EDITS_KEY, WEIGHTS_KEY, KCAL_KEY, DISHES_KEY, THEME_KEY];
+  const RECIPES_KEY = "np.v1.recipes";
+  const DATA_KEYS = [EDITS_KEY, WEIGHTS_KEY, KCAL_KEY, DISHES_KEY, RECIPES_KEY, THEME_KEY];
   // Копия на Яндекс Диске (ключ и что уже отправлено) хранится отдельно от данных и в файл копии не попадает.
   const DISK_KEY = "np.v1.disk";
 
@@ -86,6 +87,8 @@
   // в приём пищи порцией, w: вес готового блюда в граммах, если его вписали, a: момент, когда блюдо убрали
   // в архив (ISO) } }.
   const myDishes = Object.fromEntries(Object.entries(load(DISHES_KEY)).filter(([, d]) => typeof d?.n === "string" && typeof d?.t === "string"));
+  // Блюда плана в архиве и удалённые: { код: { a момент архива, x момент удаления } }.
+  const planStore = DISHES.planStore(load(RECIPES_KEY));
   const newId = () => Date.now().toString(36);
 
   /* Тема */
@@ -685,12 +688,26 @@
   // dishId: выбранное моё блюдо.
   function codeOptions(code, dishId) {
     const option = (r) => `<option value="${esc(r.code)}"${r.code === code ? " selected" : ""}>${esc(r.code)} · ${esc(r.name)}</option>`;
-    const group = (title, items) => (items.length ? `<optgroup label="${esc(title)}">${items.map(option).join("")}</optgroup>` : "");
     const own = DISHES.choices(myDishes, dishId).map(([id, d]) => `<option value="dish:${esc(id)}"${id === dishId ? " selected" : ""}>${esc(d.n)}</option>`).join("");
-    const pre = group("Перед тренировкой", mealCodes.filter((r) => PRE_TRAINING.has(r.code)));
-    const groups = PLAN.recipes.groups.map((g) => group(g.title, g.items.filter((r) => !r.code.startsWith("SA") && !PRE_TRAINING.has(r.code)))).join("");
+    const plan = planOptions(option, (r) => r.code === code || !DISHES.planHidden(planStore, r.code));
     const other = code && !mealCodes.some((r) => r.code === code) ? `<option value="${esc(code)}" selected>${esc(code)}</option>` : "";
-    return `<option value="">свой состав</option>${other}${own ? `<optgroup label="Мои блюда">${own}</optgroup>` : ""}${pre}${groups}`;
+    return `<option value="">свой состав</option>${other}${own ? `<optgroup label="Мои блюда">${own}</optgroup>` : ""}${plan}`;
+  }
+
+  // Группа «Перед тренировкой» и блюда плана по группам рецептов для выбора блюда. shown: блюдо стоит в списке.
+  function planOptions(option, shown) {
+    const group = (title, items) => (items.length ? `<optgroup label="${esc(title)}">${items.map(option).join("")}</optgroup>` : "");
+    const pre = group("Перед тренировкой", mealCodes.filter((r) => PRE_TRAINING.has(r.code) && shown(r)));
+    const groups = PLAN.recipes.groups.map((g) => group(g.title, g.items.filter((r) => !r.code.startsWith("SA") && !PRE_TRAINING.has(r.code) && shown(r))));
+    return pre + groups.join("");
+  }
+
+  // Варианты замены блюда плана code: мои блюда вне архива и блюда плана без скрытых и без code.
+  function replaceOptions(code) {
+    const option = (r) => `<option value="${esc(r.code)}">${esc(r.code)} · ${esc(r.name)}</option>`;
+    const own = DISHES.listed(myDishes).map(([id, d]) => `<option value="dish:${esc(id)}">${esc(d.n)}</option>`).join("");
+    const plan = planOptions(option, (r) => r.code !== code && !DISHES.planHidden(planStore, r.code));
+    return `<option value="">Выберите блюдо</option>${own ? `<optgroup label="Мои блюда">${own}</optgroup>` : ""}${plan}`;
   }
 
   function addFormHtml() {
@@ -1031,18 +1048,36 @@
   // Моё блюдо порцией: одна строка «Торт» 100 г, кофе остаётся от приёма пищи. Если у прежнего состава
   // без кофе были ккал, порция получает их. false, если ккал на 100 г у блюда не посчитать (нет веса или ккал).
   function usePortion(dish) {
-    const table = editorTable(ed.iso);
-    if (!table.get(portionId(dish.n))?.kcal) return false;
-    const coffee = coffeeOf();
-    const body = MEALS.withCoffee(FOODS.segmentText(FOODS.portionName(dish.n), 100, "г"), coffee);
-    const kcal = Number($("[name=kcal]", ed.li).value) || 0;
-    if (kcal - FOODS.delta([], itemsOf(coffee), table).kcal < 1) {
-      setDishBody(body);
-      return true;
-    }
-    const parts = FOODS.parseBody(body);
-    setDishBody(FOODS.compose(parts, FOODS.fitPortions(parts, [], kcal, table)), kcal);
+    const portion = portionComp(dish, ed.iso, coffeeOf(), Number($("[name=kcal]", ed.li).value) || 0);
+    if (!portion) return false;
+    setDishBody(portion.comp, portion.kcal);
     return true;
+  }
+
+  // Состав с порцией моего блюда dish в день iso с кофе coffee вместо состава с ккал kcal (с кофе). Порция
+  // получает kcal без кофе, а если без кофе ккал не остаётся, весит 100 г и kcal не возвращается (ккал суммой).
+  // null, если ккал на 100 г у блюда не посчитать (нет веса или ккал).
+  function portionComp(dish, iso, coffee, kcal) {
+    const table = editorTable(iso);
+    if (!table.get(portionId(dish.n))?.kcal) return null;
+    const body = MEALS.withCoffee(FOODS.segmentText(FOODS.portionName(dish.n), 100, "г"), coffee);
+    if (kcal - FOODS.delta([], itemsOf(coffee), table).kcal < 1) return { comp: body };
+    const parts = FOODS.parseBody(body);
+    return { comp: FOODS.compose(parts, FOODS.fitPortions(parts, [], kcal, table)), kcal };
+  }
+
+  // Правка приёма пищи meal из плана, где вместо его блюда стоит choice: код блюда плана или "dish:<id>". Ставит то же,
+  // что выбор этого блюда в поле «Блюдо» редактора. fell: моё блюдо порцией встало продуктами.
+  function replacementEntry(meal, choice) {
+    if (!choice.startsWith("dish:")) return { entry: { t: dishText(choice, meal.text) }, fell: false };
+    const dish = myDishes[choice.slice(5)];
+    const iso = meal.day.iso;
+    const coffee = MEALS.coffeeOf(meal.text);
+    const portion = dish.p ? portionComp(dish, iso, coffee, shownOf(meal).kcal) : null;
+    const comp = portion ? portion.comp : MEALS.withCoffee(dishView(dish.t, iso), coffee);
+    const kcal = portion?.kcal ?? Math.round(FOODS.delta([], itemsOf(comp), editorTable(iso)).kcal);
+    const entry = planEntry(meal, { code: "", kcal: String(kcal), comp, plan: planOf(meal), mode: "grams" }, true);
+    return { entry: { ...entry, n: dish.n }, fell: Boolean(dish.p) && !portion };
   }
 
   // Подгоняет количество всех продуктов блока, кроме кофе, под kcal ккал. Пропорция берётся из количества на момент
@@ -1364,29 +1399,46 @@
     $("#base-week").innerHTML = baseDays.map(dayHtml).join("");
   }
 
+  // Группы блюд плана без блюд из архива и удалённых. Группа без блюд не показывается.
   function renderRecipes() {
-    const groups = PLAN.recipes.groups;
+    const groups = PLAN.recipes.groups
+      .map((g, i) => ({ ...g, i, items: g.items.filter((r) => !DISHES.planHidden(planStore, r.code)) }))
+      .filter((g) => g.items.length);
     $("#recipe-jump").innerHTML = `<button type="button" data-jump="rg-mine">Мои блюда</button>` + groups
-      .map((g, i) => `<button type="button" data-jump="rg${i}">${esc(g.title)}</button>`)
+      .map((g) => `<button type="button" data-jump="rg${g.i}">${esc(g.title)}</button>`)
       .join("");
     $("#recipe-list").innerHTML = `<p class="r-intro">${esc(PLAN.recipes.intro)}</p>
       <section class="r-group" id="rg-mine">
         <h2>Мои блюда</h2>
         <button class="btn r-new" type="button" data-dish-new>${icon("i-plus")}Новое блюдо</button>
         <ul class="r-list" id="dish-list"></ul>
-      </section>` + groups.map((g, i) => `
-      <section class="r-group" id="rg${i}">
+      </section>` + groups.map((g) => `
+      <section class="r-group" id="rg${g.i}">
         <h2>${esc(g.title)}</h2>
         ${g.notes.map((n) => `<p class="r-note">${esc(n)}</p>`).join("")}
-        <ul class="r-list">${g.items.map((r) => `
-          <li class="recipe">
-            <p class="r-head"><span class="r-code">${esc(r.code)}</span><span class="r-name">${esc(r.name)}</span><span class="r-kcal">${r.kcal}<small>ккал</small></span></p>
-            ${r.comp ? `<p class="r-comp">${esc(FOODS.compose(FOODS.parseBody(r.comp), [], nameOf))}</p>` : ""}
-            ${r.steps.map((s) => `<p class="r-steps">${esc(s)}</p>`).join("")}
-            ${r.uses ? `<p class="r-uses">${esc(cap(r.uses))}</p>` : ""}
-          </li>`).join("")}
+        <ul class="r-list">${g.items.map((r) => planRowHtml(r)).join("")}
         </ul>
       </section>`).join("");
+  }
+
+  // Кнопки, которые открывает свайп строки моего блюда или блюда плана.
+  function swipeActs(archived) {
+    const act = (name, iconId, label, danger) => `<button class="d-act${danger ? " is-danger" : ""}" type="button" data-dish-swipe="${name}"><span class="d-act-ic">${icon(iconId)}</span>${label}</button>`;
+    return act("delete", "i-trash", "Удалить", true) + (archived ? act("restore", "i-unarchive", "Вернуть") : act("archive", "i-archive", "В архив"));
+  }
+
+  // Строка блюда плана. В архиве без шагов рецепта и с днём, когда блюдо убрали.
+  function planRowHtml(r, archived = false) {
+    return `<li class="recipe plan-dish" data-plan="${esc(r.code)}">
+      <div class="dish-row">
+        <p class="r-head"><span class="r-code">${esc(r.code)}</span><span class="r-name">${esc(r.name)}</span><span class="r-kcal">${r.kcal}<small>ккал</small></span></p>
+        ${archived ? `<span class="r-date">в архиве с ${dateShort(isoOf(new Date(planStore[r.code].a)))}</span>` : ""}
+        ${r.comp ? `<p class="r-comp">${esc(FOODS.compose(FOODS.parseBody(r.comp), [], nameOf))}</p>` : ""}
+        ${archived ? "" : r.steps.map((s) => `<p class="r-steps">${esc(s)}</p>`).join("")}
+        ${!archived && r.uses ? `<p class="r-uses">${esc(cap(r.uses))}</p>` : ""}
+      </div>
+      <span class="d-acts">${swipeActs(archived)}</span>
+    </li>`;
   }
 
   // Подпись у своей калорийности продукта: «по плану 43, своё с 1 ноя».
@@ -1981,8 +2033,7 @@
     const { kcal, missing } = FOODS.delta([], itemsOf(body), table);
     const per100 = dish.p ? per100Of(dish, null, table) : null;
     const tag = archived ? "div" : "button";
-    const act = (name, iconId, label, danger) => `<button class="d-act${danger ? " is-danger" : ""}" type="button" data-dish-swipe="${name}"><span class="d-act-ic">${icon(iconId)}</span>${label}</button>`;
-    const acts = act("delete", "i-trash", "Удалить", true) + (archived ? act("restore", "i-unarchive", "Вернуть") : act("archive", "i-archive", "В архив"));
+    const acts = swipeActs(archived);
     return `<li class="recipe my-dish" data-dish="${esc(id)}">
       <${tag} class="dish-row"${archived ? "" : ` type="button"`}>
         <span class="r-head"><span class="r-name">${esc(dish.n)}</span><span class="r-kcal">${Math.round(kcal)}<small>ккал</small></span></span>
@@ -2001,15 +2052,20 @@
     syncArchiveLink();
   }
 
+  // Строки архива. Код блюда плана, которого нет в плане, не показывается.
+  const archiveList = () => DISHES.archiveRows(myDishes, planStore).filter((row) => row.kind === "dish" || recipes.has(row.id));
+
   function renderArchive() {
     const table = kcalTable();
-    const rows = DISHES.archived(myDishes);
-    $("#archive-list").innerHTML = rows.map(([id, dish]) => dishHtml(id, dish, table, true)).join("");
+    const rows = archiveList();
+    $("#archive-list").innerHTML = rows
+      .map((row) => (row.kind === "dish" ? dishHtml(row.id, myDishes[row.id], table, true) : planRowHtml(recipes.get(row.id), true)))
+      .join("");
     $("#archive-empty").hidden = rows.length > 0;
   }
 
   function syncArchiveLink() {
-    $("#archive-link").hidden = DISHES.archived(myDishes).length === 0;
+    $("#archive-link").hidden = archiveList().length === 0;
   }
 
   // Открытое моё блюдо: id, null у нового, undefined, если редактор закрыт. dishStart: блюдо на момент открытия.
@@ -2050,6 +2106,7 @@
   // copy: содержимое нового блюда { n, t, p?, w? }, которое открывается копией другого.
   function openDish(id, copy) {
     closeDish();
+    closePlanAsk();
     const list = $("#dish-list");
     let li = id && $(`[data-dish="${CSS.escape(id)}"]`, list);
     if (!li) {
@@ -2216,6 +2273,139 @@
     toast(`Возвращено: ${dish.n}`, "Отменить", () => {
       myDishes[id] = dish;
       refreshDishLists();
+    });
+  }
+
+  /* Архив и удаление блюд плана */
+
+  function savePlanStore() {
+    if (!store(RECIPES_KEY, planStore)) toast("Не получилось сохранить блюдо на устройстве");
+  }
+
+  // Рецепты на экране рецептов и строки архива после смены блюд плана.
+  function refreshRecipeLists() {
+    closeDish();
+    closePlanAsk();
+    shifted = null;
+    if (view === "recipes") {
+      renderRecipes();
+      renderDishes();
+    } else syncArchiveLink();
+    if (view === "archive") renderArchive();
+  }
+
+  // Приёмы пищи плана с блюдом code, которые ещё не наступили и не правились.
+  function planMealsOf(code) {
+    const now = new Date();
+    const list = days.flatMap((day) => day.meals.filter((meal) => !meal.added).map((meal) => ({
+      key: meal.key, iso: day.iso, time: meal.time, code: splitHead(meal.text).code, edited: Boolean(edits[meal.key]),
+    })));
+    return DISHES.pendingMeals(list, code, today, now.getHours() * 60 + now.getMinutes());
+  }
+
+  // «В архив» или «Удалить» (kind: "archive" или "delete") у блюда плана в строке li. Если блюдо ещё стоит в плане,
+  // строка спрашивает, что с ним сделать.
+  function planAction(li, kind) {
+    const code = li.dataset.plan;
+    const keys = planMealsOf(code);
+    if (!keys.length) {
+      applyPlan(code, kind);
+      return;
+    }
+    closePlanAsk();
+    shifted = null;
+    $(".dish-row", li).style.transform = "";
+    const first = meals.get(keys[0]).day;
+    const text = keys.length === 1
+      ? `Блюдо ещё стоит в плане ${dayShort(first)}.`
+      : `Блюдо ещё стоит в плане ${keys.length} ${plural(keys.length, "раз", "раза", "раз")}, с ${dayShort(first)}.`;
+    li.insertAdjacentHTML("beforeend", `<div class="plan-ask">
+      <p class="plan-ask-text">${esc(text)}</p>
+      <div class="p-actions">
+        <button class="btn" type="button" data-plan-ask="keep">Оставить в плане</button>
+        <button class="btn" type="button" data-plan-ask="drop">Убрать из плана</button>
+      </div>
+      <p class="ed-label">Заменить на</p>
+      <div class="plan-replace">
+        <span class="ed-code"><select name="plan-replace" aria-label="Заменить на">${replaceOptions(code)}</select></span>
+        <button class="btn primary" type="button" data-plan-ask="replace" disabled>Заменить</button>
+      </div>
+      <div class="p-actions"><button class="btn" type="button" data-plan-ask="cancel">Отмена</button></div>
+    </div>`);
+    planAsk = { li, code, kind, keys };
+  }
+
+  // Открытый вопрос о днях: строка li, блюдо code, действие kind и приёмы пищи keys.
+  let planAsk = null;
+
+  function closePlanAsk() {
+    if (planAsk?.li.isConnected) $(".plan-ask", planAsk.li)?.remove();
+    planAsk = null;
+  }
+
+  // Ответ в вопросе о днях: "keep", "drop", "replace" или "cancel".
+  function answerPlan(answer) {
+    const { li, code, kind, keys } = planAsk;
+    if (answer === "cancel") {
+      closePlanAsk();
+      return;
+    }
+    const choice = answer === "replace" ? $("[name=plan-replace]", li).value : answer;
+    // Пока вопрос был открыт, время части приёмов пищи могло пройти.
+    const pending = new Set(planMealsOf(code));
+    applyPlan(code, kind, choice, keys.filter((key) => pending.has(key)));
+  }
+
+  // Убирает блюдо плана code в архив или удаляет его (kind). choice: что стало с приёмами пищи keys, где оно ещё
+  // стоит: "keep", "drop" или блюдо замены (код блюда плана или "dish:<id>"). «Отменить» возвращает и блюдо, и правки.
+  function applyPlan(code, kind, choice = "keep", keys = []) {
+    const before = planStore[code];
+    const changed = choice === "keep" ? [] : keys;
+    const saved = new Map(changed.map((key) => [key, edits[key]]));
+    let fell = false;
+    for (const key of changed) {
+      const meal = meals.get(key);
+      if (choice === "drop") setEdit(meal, { t: "" });
+      else {
+        const replaced = replacementEntry(meal, choice);
+        setEdit(meal, replaced.entry);
+        fell ||= replaced.fell;
+      }
+    }
+    planStore[code] = { ...before, [kind === "archive" ? "a" : "x"]: new Date().toISOString() };
+    savePlanStore();
+    if (changed.length) {
+      persist();
+      rerender(changed);
+    }
+    refreshRecipeLists();
+    const name = recipes.get(code)?.name || code;
+    const note = fell ? `. У блюда «${myDishes[choice.slice(5)].n}» не посчитать ккал на 100 г, поэтому оно встало продуктами` : "";
+    toast(`${kind === "archive" ? "В архиве" : "Удалено"}: ${name}${note}`, "Отменить", () => {
+      if (before) planStore[code] = before;
+      else delete planStore[code];
+      savePlanStore();
+      if (changed.length) {
+        for (const [key, edit] of saved) {
+          if (edit) edits[key] = edit;
+          else delete edits[key];
+        }
+        persist();
+        rerender(changed);
+      }
+      refreshRecipeLists();
+    });
+  }
+
+  function restorePlan(code) {
+    const before = planStore[code];
+    delete planStore[code];
+    savePlanStore();
+    refreshRecipeLists();
+    toast(`Возвращено: ${recipes.get(code)?.name || code}`, "Отменить", () => {
+      planStore[code] = before;
+      savePlanStore();
+      refreshRecipeLists();
     });
   }
 
@@ -2448,6 +2638,7 @@
   function route() {
     const next = VIEWS[location.hash] || "plan";
     if (next === view) return;
+    closePlanAsk();
     if (view === "plan" && homeY >= 0) planScroll = window.scrollY;
     // «Отменить» в тосте относится к экрану, с которого ушли.
     hideToast();
@@ -2743,7 +2934,19 @@
       else if (name === "copy") duplicateDish();
       return;
     }
+    const planAnswer = t.closest("[data-plan-ask]");
+    if (planAnswer && planAsk) {
+      answerPlan(planAnswer.dataset.planAsk);
+      return;
+    }
     const swipeAct = t.closest("[data-dish-swipe]");
+    const planRow = swipeAct?.closest(".plan-dish");
+    if (planRow) {
+      const name = swipeAct.dataset.dishSwipe;
+      if (name === "restore") restorePlan(planRow.dataset.plan);
+      else planAction(planRow, name);
+      return;
+    }
     if (swipeAct) {
       const id = swipeAct.closest(".my-dish").dataset.dish;
       const name = swipeAct.dataset.dishSwipe;
@@ -2897,7 +3100,7 @@
     if (target.closest("input")) return null;
     if (ed) return target.closest(".ed-item:not(.is-removed) > .ed-row");
     if (swapFrom) return null;
-    return target.closest(".meal:not(.is-open):not(.is-empty) > .meal-row, .f-item > .f-row, .my-dish > .dish-row");
+    return target.closest(".meal:not(.is-open):not(.is-empty) > .meal-row, .f-item > .f-row, .my-dish > .dish-row, .plan-dish > .dish-row");
   }
 
   const actsWidth = (box) => $(".d-acts", box).offsetWidth;
@@ -2977,7 +3180,8 @@
     if (!active) return;
     swipedAt = e.timeStamp;
     const box = row.parentElement;
-    if (box.matches(".my-dish")) {
+    if (box.matches(".my-dish, .plan-dish")) {
+      if (planAsk?.li !== box) closePlanAsk();
       shiftRow(box, !cancelled && -dx > actsWidth(box) / 2);
       return;
     }
@@ -3000,7 +3204,7 @@
     if (swipedAt === null) return;
     const late = e.timeStamp - swipedAt > 400;
     swipedAt = null;
-    if (!late && e.target.closest(".ed-item, .meal, .f-item, .my-dish > .dish-row")) {
+    if (!late && e.target.closest(".ed-item, .meal, .f-item, .my-dish > .dish-row, .plan-dish > .dish-row")) {
       e.preventDefault();
       e.stopPropagation();
     }
@@ -3026,6 +3230,7 @@
     const t = e.target;
     enterBlock(t);
     if (ed && t.matches("[name=code]")) switchDish(t.value);
+    if (t.matches("[name=plan-replace]")) $("[data-plan-ask=replace]", t.closest(".plan-ask")).disabled = !t.value;
     if (ed && t.matches("[name=add-unit]")) syncAddForm();
     if (ed && t.matches(".ed-item input")) t.value = numText(qtyOf(Number(t.closest(".ed-item").dataset.i)));
     if (ed && t.matches(".ed-missing input")) setTimeout(() => ed && refreshEditor());

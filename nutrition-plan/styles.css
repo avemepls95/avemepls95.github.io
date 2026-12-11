@@ -593,6 +593,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 .btn svg { width: 17px; height: 17px; }
 .btn:active { filter: brightness(0.95); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn:disabled { opacity: 0.45; filter: none; }
 .btn.is-done { color: var(--accent-text); }
 
 /* Редактор приёма пищи */
@@ -1057,8 +1058,8 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
 .r-new { margin: 0 4px 10px; }
 .r-new svg, .f-actions svg { width: 16px; height: 16px; stroke-width: 2; }
 #dish-list:empty, #archive-list:empty { display: none; }
-/* Строка моего блюда лежит поверх кнопок «Удалить» и «В архив» («Вернуть») и смахивается влево. */
-.my-dish { position: relative; padding: 0; }
+/* Строка моего блюда и блюда плана лежит поверх кнопок «Удалить» и «В архив» («Вернуть») и смахивается влево. */
+.my-dish, .plan-dish { position: relative; padding: 0; }
 .my-dish.is-open { padding: 12px var(--pad) 14px; }
 .dish-row {
   position: relative;
@@ -1070,7 +1071,7 @@ body.is-swapping .meal.is-added > .meal-row { opacity: 0.45; }
   touch-action: pan-y;
 }
 button.dish-row:active { background: var(--press); }
-.my-dish.is-swiping > .dish-row { user-select: none; -webkit-user-select: none; }
+.my-dish.is-swiping > .dish-row, .plan-dish.is-swiping > .dish-row { user-select: none; -webkit-user-select: none; }
 .d-acts {
   position: absolute;
   top: 0;
@@ -1102,8 +1103,15 @@ button.dish-row:active { background: var(--press); }
 .d-act.is-danger .d-act-ic { background: var(--danger); color: var(--danger-ink); }
 .d-act:active .d-act-ic { filter: brightness(0.94); }
 /* С клавиатуры кнопки открываются фокусом. */
-.my-dish:has(.d-act:focus-visible) > .dish-row { transform: translateX(-140px); }
-.dish-row .r-head { grid-template-columns: minmax(0, 1fr) auto; }
+.my-dish:has(.d-act:focus-visible) > .dish-row,
+.plan-dish:has(.d-act:focus-visible) > .dish-row { transform: translateX(-140px); }
+.my-dish > .dish-row .r-head { grid-template-columns: minmax(0, 1fr) auto; }
+/* Вопрос о днях плана раскрывается под строкой блюда плана и закрывает кнопки свайпа. */
+.plan-ask { position: relative; z-index: 1; padding: 0 var(--pad) 14px; background: var(--card); animation: reveal 220ms var(--ease); }
+.plan-ask-text { margin: 0; font-size: 15px; }
+.plan-ask .ed-label { margin-top: 14px; }
+.plan-replace { display: flex; gap: 8px; }
+.plan-replace .btn { flex: none; }
 .dish-row .r-comp, .dish-row .r-uses { display: block; }
 .dish-row .r-date { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-3); }
 .dish-editor { padding-left: 0; animation: reveal 220ms var(--ease); }
