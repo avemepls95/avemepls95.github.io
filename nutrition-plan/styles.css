@@ -640,9 +640,61 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
   transform: rotate(45deg);
   pointer-events: none;
 }
-.ed-day { margin: -4px 0 12px; font-size: 13px; color: var(--ink-3); }
-.editor > .ed-day:first-child { margin-top: 0; }
+.ed-kcal { flex: none; }
+.ed-box {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  padding-right: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card);
+}
+.ed-box:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ed-kcal .ed-box input {
+  width: 62px;
+  height: 40px;
+  padding: 0 5px 0 8px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  text-align: right;
+}
+.ed-box .unit { font: 500 13px var(--f-ui); color: var(--ink-3); }
+/* Время добавленного приёма пищи: прозрачное поле поверх времени в строке, время в строке стоит плашкой поля. */
+.ed-time {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: calc(var(--pad) - 10px);
+  width: 64px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+  opacity: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.meal:has(> .ed-time) .m-time span:first-child {
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.is-brief .ed-time { height: 35px; }
+.meal:has(> .ed-time:active) .m-time span:first-child { background: var(--press); }
+.meal:has(> .ed-time:focus-visible) .m-time span:first-child { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ed-day { font-size: 13px; color: var(--ink-3); }
 .ed-day b { font: 600 13.5px var(--f-num); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dish-editor .ed-day { margin: -4px 0 12px; }
+.ed-foot { align-items: center; }
+.ed-foot .ed-day { display: grid; justify-items: end; margin: 0 0 0 auto; font-size: 12.5px; line-height: 1.3; }
+.ed-day-n { font: 500 14px/1.3 var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ed-foot .ed-day b { font-size: 15px; color: var(--ink); }
 .ed-mode { margin: 0 0 12px; }
 .ed-mode .seg { margin: 0; }
 .ed-portion { margin: 0 0 12px; }
@@ -716,11 +768,46 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 .ed-remove svg, .f-del svg { width: 18px; height: 18px; stroke-width: 2; }
 .ed-remove:focus-visible, .f-del:focus-visible { width: 36px; height: 36px; margin-top: -18px; clip-path: none; }
 .ed-item.is-removed .ed-remove { display: none; }
-.ed-hint { margin: 6px 2px 0; font-size: 12.5px; color: var(--ink-3); }
 
-.ed-add { margin: 10px 0 12px; }
-.ed-add-open, .ed-more { min-height: 38px; padding: 0 14px; font-size: 14.5px; }
-.ed-add-open svg, .ed-more svg { width: 16px; height: 16px; stroke-width: 2; }
+.ed-add { margin-bottom: 6px; }
+.ed-add-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--card-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--ink-2);
+  font: 500 14.5px/1.2 var(--f-ui);
+  text-align: left;
+}
+.ed-add-open svg { width: 17px; height: 17px; flex: none; stroke-width: 2; color: var(--accent-text); }
+.ed-add-open:active { background: var(--press); }
+/* Под продуктами «Добавить продукт» стоит последней строкой их списка. */
+.ed-items:not(:empty):has(+ .ed-add > .ed-add-open:not([hidden])) { border-radius: 14px 14px 0 0; }
+.ed-items:not(:empty) + .ed-add > .ed-add-open { border-radius: 0 0 14px 14px; box-shadow: inset 0 1px var(--rule); }
+.ed-add-form { margin-top: 10px; }
+.ed-text { margin-top: 10px; }
+.ed-links { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 2px 0 0 -6px; }
+.ed-links:not(:has(> :not([hidden]))) { display: none; }
+.ed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 6px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font: 500 14.5px/1 var(--f-ui);
+  white-space: nowrap;
+}
+.ed-link svg { width: 16px; height: 16px; flex: none; stroke-width: 2; color: var(--accent-text); }
+.ed-link:active { background: var(--press); }
+.ed-blocks.is-multi .ed-block-add, .ed-blocks:not(.is-multi) + .ed-more { display: none; }
+.ed-more { margin: 8px 0 0 -6px; }
 .ed-blocks:not(.is-multi) .ed-head { display: none; }
 .ed-blocks.is-multi .ed-block { border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
 .ed-blocks.is-multi .ed-block + .ed-block { margin-top: 10px; }
@@ -739,8 +826,6 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 .ed-block.is-open .ed-head-more { transform: rotate(180deg); }
 .ed-head-comp { overflow: hidden; font-size: 13px; color: var(--ink-3); white-space: nowrap; text-overflow: ellipsis; }
 .ed-head-comp:empty, .ed-block.is-open .ed-head-comp { display: none; }
-.ed-block-acts:not(:has(> :not([hidden]))) { display: none; }
-.ed-more { margin-top: 12px; }
 .ed-add-form, .ed-keep {
   display: grid;
   gap: 10px;
@@ -825,10 +910,9 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 .ed-add-qty { display: flex; align-items: center; gap: 6px; }
 .ed-add-form .p-actions, .ed-keep .p-actions, .f-form .p-actions { margin-top: 2px; }
 /* Пока открыта форма «Добавить продукт» или «В мои блюда», видны только её кнопки. */
-.editor:has(.ed-add-form:not([hidden]), .ed-keep:not([hidden])) > :is(.p-actions, .ed-more),
-.ed-block:has(.ed-add-form:not([hidden]), .ed-keep:not([hidden])) .ed-block-acts { display: none; }
-.ed-time input { width: 136px; -webkit-appearance: none; appearance: none; text-align: left; }
-.ed-time input::-webkit-date-and-time-value { text-align: left; }
+.editor:has(.ed-block.is-open :is(.ed-add-form, .ed-keep):not([hidden])) > :is(.p-actions, .ed-more),
+.ed-block:has(:is(.ed-add-form, .ed-keep):not([hidden])) .ed-links,
+.dish-editor:has(.ed-add-form:not([hidden])) > :is(.p-actions, .ed-links) { display: none; }
 .ed-add-qty input { width: 96px; font: 600 18px/1 var(--f-num); font-variant-numeric: tabular-nums; }
 .ed-add-qty .unit { min-width: 26px; font-size: 13px; color: var(--ink-3); }
 .stepper {
@@ -867,7 +951,7 @@ body:not([data-view="recipes"]) [data-for="recipes"] { display: none !important;
 .ed-item.is-changed .stepper { background: var(--sticker); box-shadow: inset 0 0 0 1px var(--sticker-edge); }
 
 .ed-missing {
-  margin: -4px 0 12px;
+  margin: 8px 0;
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--sticker);

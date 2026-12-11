@@ -712,7 +712,7 @@
 
   function addFormHtml() {
     return `<div class="ed-add">
-        <button class="btn ed-add-open" type="button" data-add="open">${icon("i-plus")}Добавить продукт</button>
+        <button class="ed-add-open" type="button" data-add="open">${icon("i-plus")}<span>Добавить продукт</span></button>
         <div class="ed-add-form" hidden>
           <label class="ed-field">Продукт<span class="ed-find">${icon("i-search")}<input type="search" name="add-find" placeholder="Найти продукт" autocomplete="off" enterkeyhint="done" maxlength="60"><button class="ed-find-clear" type="button" data-find-clear aria-label="Очистить">${icon("i-x")}</button></span></label>
           <ul class="ed-pick" aria-label="Продукты"></ul>
@@ -726,6 +726,13 @@
             <button class="btn" type="button" data-add="cancel">Отмена</button>
           </div>
         </div>
+      </div>`;
+  }
+
+  function textHtml(id, text) {
+    return `<div class="ed-text" hidden>
+        <label class="ed-label" for="${esc(id)}">Состав</label>
+        <textarea id="${esc(id)}" name="comp" rows="3" enterkeyhint="done">${esc(text)}</textarea>
       </div>`;
   }
 
@@ -760,16 +767,14 @@
       </button>
       <div class="ed-body">
       <div class="ed-fields">
-        <label class="ed-field ed-code">Блюдо<select name="code">${codeOptions(code, dishId)}</select></label>
-        <label class="ed-field">Ккал<input name="kcal" value="${kcal ?? ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done"></label>
+        <label class="ed-field ed-code"><span class="visually-hidden">Блюдо</span><select name="code">${codeOptions(code, dishId)}</select></label>
+        <label class="ed-field ed-kcal"><span class="visually-hidden">Ккал</span><span class="ed-box"><input name="kcal" value="${kcal ?? ""}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done"><span class="unit" aria-hidden="true">ккал</span></span></label>
       </div>
       <div class="ed-mode"${modes ? "" : " hidden"}>${modes}</div>
       <ul class="ed-items" aria-label="Количество продуктов"></ul>
-      <p class="ed-hint">Смахните продукт влево, чтобы убрать его.</p>
       ${addFormHtml()}
       <div class="ed-missing" hidden></div>
-      <label class="ed-label" for="${esc(id)}">Состав</label>
-      <textarea id="${esc(id)}" name="comp" rows="3" enterkeyhint="done">${esc(rest)}</textarea>
+      ${textHtml(id, rest)}
       <div class="ed-keep" hidden>
         <label class="ed-field">Название блюда<input name="keep-name" autocomplete="off" enterkeyhint="done" maxlength="60"></label>
         <div class="p-actions">
@@ -777,24 +782,29 @@
           <button class="btn" type="button" data-keep="cancel">Отмена</button>
         </div>
       </div>
-      <div class="p-actions ed-block-acts">
-        <button class="btn" type="button" data-keep="open">В мои блюда</button>
-        <button class="btn" type="button" data-block="remove" hidden>Убрать блюдо</button>
+      <div class="ed-links">
+        <button class="ed-link" type="button" data-text aria-label="Состав текстом">Текстом</button>
+        <button class="ed-link" type="button" data-keep="open">В мои блюда</button>
+        <button class="ed-link ed-block-add" type="button" data-block="add">${icon("i-plus")}Добавить блюдо</button>
+        <button class="ed-link" type="button" data-block="remove" hidden>Убрать блюдо</button>
       </div>
       </div>
     </div>`;
   }
 
+  // Поле времени позиционируется от строки приёма пищи, поэтому лежит вне панели редактора, которая выезжает
+  // с transform.
+  // Пока блюдо одно, «Добавить блюдо» стоит в ряду кнопок блюда, у нескольких блюд под карточками.
   function editorHtml(meal) {
     const fresh = meal.added && !edits[meal.key];
-    return `<div class="meal-panel editor">
-      ${meal.added ? `<div class="ed-fields"><label class="ed-field ed-time">Время<input type="time" name="time" value="${esc(timeValue(meal.time))}"></label></div>` : ""}
-      <p class="ed-day" aria-live="polite"></p>
+    const time = meal.added ? `<input class="ed-time" type="time" name="time" value="${esc(timeValue(meal.time))}" aria-label="Время">` : "";
+    return `${time}<div class="meal-panel editor">
       <div class="ed-blocks">${blockSources(meal).map((src) => blockHtml(meal, src)).join("")}</div>
-      <button class="btn ed-more" type="button" data-block="add">${icon("i-plus")}Добавить блюдо</button>
-      <div class="p-actions">
+      <button class="ed-link ed-more" type="button" data-block="add">${icon("i-plus")}Добавить блюдо</button>
+      <div class="p-actions ed-foot">
         <button class="btn primary" type="button" data-act="save">${fresh ? "Добавить" : "Сохранить"}</button>
         <button class="btn" type="button" data-act="cancel">Отмена</button>
+        <p class="ed-day" aria-live="polite"></p>
       </div>
     </div>`;
   }
@@ -919,6 +929,8 @@
       $(".ed-head", b.li).setAttribute("aria-expanded", String(b === block));
     }
     ed = block;
+    // У свёрнутой карточки поле «Состав» не видно, и высота по содержимому у него не считается.
+    if (!$(".ed-text", block.li).hidden) autosize($("[name=comp]", block.li));
   }
 
   // Шапка блока: код блюда плана, название, ккал и состав без кофе (его видно, пока блок свёрнут).
@@ -945,6 +957,8 @@
     syncBlocks();
     openBlock(block);
     window.scrollBy({ top: block.li.getBoundingClientRect().top - barHeight() - 8, behavior: "smooth" });
+    // «Добавить блюдо» в ряду блюда прячется, как только блюд становится два.
+    $(".ed-more", mealEd.li).focus({ preventScroll: true });
   }
 
   // Блок уходит из редактора. Кофе первого блока переходит в конец состава нового первого блока.
@@ -967,7 +981,8 @@
     syncBlocks();
     openBlock(ed);
     refreshEditor();
-    $(".ed-more", mealEd.li).focus({ preventScroll: true });
+    const more = mealEd.blocks.length > 1 ? $(".ed-more", mealEd.li) : $(".ed-block-add", ed.li);
+    more.focus({ preventScroll: true });
   }
 
   // Переключатель «Менять граммовку / Менять ккал» открывает блюдо из плана в выбранном режиме. Кофе приёма пищи,
@@ -1313,7 +1328,7 @@
       row.classList.toggle("is-removed", removed);
       row.classList.toggle("is-changed", marked && Math.abs((nowQty.get(item.key) || 0) - (baseQty.get(item.key) || 0)) > 1e-9);
     }
-    $(".ed-hint", li).hidden = !li.querySelector(".ed-item:not(.is-removed)");
+    syncText();
 
     // Продукту без калорийности её можно вписать прямо здесь. Пока поле в фокусе, блок не перерисовывается.
     // Экран продуктов пишет калорийность с сегодняшнего дня, поэтому прошедшему приёму пищи её вписывают здесь.
@@ -1354,7 +1369,21 @@
     const saved = dayTotal(meal.day);
     const entry = editorEntry();
     const total = dayTotal(meal.day, (m) => (m.key === meal.key ? entry : edits[m.key]));
-    $(".ed-day", mealEd.li).innerHTML = `За день <b>${total}</b> ккал${total !== saved ? `, сейчас ${saved}` : ""}`;
+    const before = total !== saved ? `${saved}<span class="visually-hidden"> ккал, станет </span><span aria-hidden="true"> → </span>` : "";
+    $(".ed-day", mealEd.li).innerHTML = `за день <span class="ed-day-n">${before}<b>${total}</b><span class="visually-hidden"> ккал</span></span>`;
+  }
+
+  // Поле «Состав» открывается само, когда в составе есть то, чего нет в списке продуктов: часть без количества
+  // или продукт с ещё одним количеством в пояснении. Открытое поле остаётся открытым до закрытия редактора.
+  function syncText() {
+    const hidden = (p) => (p.item ? FOODS.hasExtraQty(p.item) : /\p{L}/u.test(p.text));
+    if ($(".ed-text", ed.li).hidden && ed.parts.some(hidden)) showText(ed.li);
+  }
+
+  function showText(li) {
+    $(".ed-text", li).hidden = false;
+    $("[data-text]", li).hidden = true;
+    autosize($("[name=comp]", li));
   }
 
   // Количество поменяли кнопками или в поле: состав в тексте переписывается.
@@ -1762,6 +1791,7 @@
     li.classList.remove("is-open");
     li.querySelector(".meal-row").setAttribute("aria-expanded", "false");
     li.querySelector(".meal-panel")?.remove();
+    li.querySelector(".ed-time")?.remove();
     // В редакторе могли вписать калорийность своего продукта, он бывает и в других днях.
     if (changed || foodsChanged()) rerender(changed ? [key] : [], key);
     if (changed) revealMeal(key);
@@ -1798,6 +1828,7 @@
       // Если в составе есть продукты с количеством, клавиатура не нужна: их меняют кнопками.
       // Новый приём пищи начинают с выбора блюда.
       if (!li.querySelector(".ed-item") && !(meal.added && !edits[key])) {
+        showText(ta.closest(".ed-block"));
         ta.focus();
         ta.setSelectionRange(ta.value.length, ta.value.length);
       }
@@ -1817,6 +1848,7 @@
     const start = editStart && JSON.parse(editStart);
     const draft = meal.added && !start ? editorEntry() : null;
     li.querySelector(".editor").remove();
+    li.querySelector(".ed-time")?.remove();
     ed = null;
     mealEd = null;
     const reverted = editStart !== null && editSnapshot(key) !== editStart;
@@ -1838,6 +1870,8 @@
       placeMeal(meal);
     }
     if (reverted) rerender([key], key);
+    // Поле времени меняет время в строке добавленного приёма пищи сразу, строка возвращается к сохранённому.
+    else if (meal.added) rerender([], key, [meal.day]);
     openPanel(key, false);
   }
 
@@ -1857,7 +1891,7 @@
   function saveEditor() {
     const meal = meals.get(openKey);
     if (meal.added && !edits[meal.key] && mealEd.blocks.every((block) => !$("[name=comp]", block.li).value.trim())) {
-      toast("Выберите блюдо или напишите состав");
+      toast("Выберите блюдо или добавьте продукт");
       return;
     }
     closePanel(true);
@@ -2090,11 +2124,10 @@
         </div>
       </div>
       <ul class="ed-items" aria-label="Количество продуктов"></ul>
-      <p class="ed-hint">Смахните продукт влево, чтобы убрать его.</p>
       ${addFormHtml()}
       <div class="ed-missing" hidden></div>
-      <label class="ed-label" for="comp-dish">Состав</label>
-      <textarea id="comp-dish" name="comp" rows="3" enterkeyhint="done">${esc(dish ? dishView(dish.t) : "")}</textarea>
+      ${textHtml("comp-dish", dish ? dishView(dish.t) : "")}
+      <div class="ed-links"><button class="ed-link" type="button" data-text aria-label="Состав текстом">Текстом</button></div>
       <div class="p-actions">
         <button class="btn primary" type="button" data-dish-act="save">Сохранить</button>
         <button class="btn" type="button" data-dish-act="cancel">Отмена</button>
@@ -2195,7 +2228,7 @@
     if (dishOpen === undefined) return;
     const [name, body, portion] = JSON.parse(dishDraft());
     if (save && !body) {
-      toast("Добавьте продукт или напишите состав");
+      toast("Добавьте продукт");
       return;
     }
     const issue = save && portion ? portionNameIssue(name || autoName(body)) : "";
@@ -2886,6 +2919,11 @@
       clearFind();
       return;
     }
+    if (t.closest("[data-text]") && ed) {
+      showText(ed.li);
+      $("[name=comp]", ed.li).focus();
+      return;
+    }
     const add = t.closest("[data-add]");
     if (add && ed) {
       if (add.dataset.add === "confirm") addProduct();
@@ -3018,7 +3056,7 @@
   document.addEventListener("input", (e) => {
     const t = e.target;
     enterBlock(t);
-    // «Время» лежит в редакторе приёма пищи вне блоков.
+    // Поле времени лежит в строке приёма пищи вне редактора.
     if (ed && (ed.li.contains(t) || mealEd?.li.contains(t))) {
       if (t.matches("textarea")) {
         autosize(t);
@@ -3061,6 +3099,8 @@
         // На своё место в дне строка переезжает после сохранения, а время в ней видно сразу.
         const time = readTime(t.value);
         if (time) $(".m-time", mealEd.li).innerHTML = `<span>${esc(time)}</span>`;
+        // Поле прозрачное, время видно только в строке, поэтому сброшенное поле получает время из строки.
+        else t.value = timeValue($(".m-time", mealEd.li).textContent);
       }
       return;
     }
@@ -3289,7 +3329,7 @@
         e.preventDefault();
         closeDish(true);
       }
-    } else if (t.closest(".editor")) {
+    } else if (t.closest(".editor, .ed-time")) {
       if (e.key === "Escape") cancelEdit(t.closest(".meal").dataset.key);
       else if (e.key === "Enter" && !e.shiftKey && t.matches("input, textarea")) {
         e.preventDefault();

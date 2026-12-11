@@ -513,6 +513,11 @@
     return base !== undefined && (base - qty) * (base - value) < 0 ? base : value;
   }
 
+  // В пояснении продукта стоит ещё одно количество с единицей: «мука 200 г, сахар 100 г» разбирается в одну муку.
+  // Вес после готовки («сырая / ≈90 г готовая») идёт со знаком «≈» и сюда не попадает. Пояснения плана после
+  // точки («можно ½ пачки (K2)») лежат в хвосте продукта.
+  const hasExtraQty = (item) => QTY_RE.test(item.annot);
+
   const searchKey = (s) => s.toLowerCase().replace(/ё/g, "е").trim();
 
   // Продукты rows ([id, { name, orig }], orig: название из плана у переименованного), в названии которых
@@ -525,7 +530,7 @@
     return { found, fresh };
   }
 
-  const api = { DEFAULTS, COFFEE_RE, keyOf, setAliases, unitKind, foodId, defaultEntries, rekeyFoods, parseBody, segmentText, withCooked, coffeeText, portionName, addSegment, compose, kcalOf, delta, adapt, weightOf, fitPortions, sameFoods, fitItems, followPortions, valueAt, withValue, stepQty, fmt, num, searchKey, searchFoods };
+  const api = { DEFAULTS, COFFEE_RE, keyOf, setAliases, unitKind, foodId, defaultEntries, rekeyFoods, parseBody, segmentText, withCooked, coffeeText, portionName, addSegment, compose, kcalOf, delta, adapt, weightOf, fitPortions, sameFoods, fitItems, followPortions, valueAt, withValue, stepQty, hasExtraQty, fmt, num, searchKey, searchFoods };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.FOODS = api;
 })(typeof window !== "undefined" ? window : globalThis);
