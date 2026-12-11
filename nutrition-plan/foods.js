@@ -31,7 +31,7 @@
     ["печенье Gullón María", "Печенье Gullón María", "шт.", 27.7],
     ["пита", "Пита", "г", 250, "цельнозерновая"],
     ["помидор", "Помидор", "г", 19],
-    ["попкорн Just a Moment", "Попкорн Just a Moment", "пачка", 380],
+    ["попкорн Just a Moment", "Попкорн Just a Moment", "г", 452],
     ["Pringles Sour Cream & Onion", "Pringles Sour Cream & Onion", "г", 535],
     ["рис", "Рис", "г", 360, "сухой", 3, "готовый"],
     ["сметана 15%", "Сметана 15%", "г", 160],
@@ -42,6 +42,9 @@
     ["яблоко", "Яблоко", "г", 52],
     ["яйца", "Яйца", "шт.", 75, "размер M"],
   ];
+
+  // Продукты плана в прежних единицах для прошедших дней и правок, в списках их нет.
+  const LEGACY_DEFAULTS = [["попкорн Just a Moment", "Попкорн Just a Moment", "пачка", 380]];
 
   const ALIASES = { "яйцо": "яйца", "чай + печенье gullón maría": "печенье gullón maría" };
 
@@ -271,6 +274,41 @@
     return def && unitKind(def) === unitKind(unit) ? food : `${food}|${unitKind(unit)}`;
   }
 
+  // Калорийность по умолчанию: [ключ, { name, text, unit, kcal, def, note, hidden? }], text: название, как оно
+  // пишется в составе, hidden: продукт из LEGACY_DEFAULTS.
+  function defaultEntries() {
+    const entry = ([key, name, unit, kcal, note], hidden) => {
+      const value = { name, text: key, unit, kcal, def: kcal, note };
+      if (hidden) value.hidden = true;
+      return [foodId(keyOf(key), unit), value];
+    };
+    return [...DEFAULTS.map((row) => entry(row, false)), ...LEGACY_DEFAULTS.map((row) => entry(row, true))];
+  }
+
+  // Своя калорийность foods ({ ключ: { n, u, h, a?, off? } }) под ключами, которые foodId даёт её продуктам
+  // в единицах u. Запись под другим ключом переезжает, если на правильном не стоит запись, которая уже на месте.
+  // Своё название и удаление продукта плана, запись которого уехала, остаются у продукта плана, если под его
+  // ключ не въехала другая запись.
+  // Возвращает { foods, moved }, foods тот же объект, если ничего не переехало.
+  function rekeyFoods(foods) {
+    const target = (id, v) => (v?.u ? foodId(id.split("|")[0], v.u) : id);
+    const settled = (id) => Boolean(foods[id]) && target(id, foods[id]) === id;
+    const moves = Object.entries(foods).filter(([id, v]) => target(id, v) !== id && !settled(target(id, v)));
+    if (!moves.length) return { foods, moved: false };
+    const out = { ...foods };
+    for (const [id] of moves) delete out[id];
+    for (const [id, v] of moves) out[target(id, v)] = v;
+    for (const [id, v] of moves) {
+      const unit = defaultUnits.get(id);
+      if (!unit || out[id]) continue;
+      const kept = {};
+      if (v.a?.length) kept.a = v.a;
+      if (v.off) kept.off = v.off;
+      if (Object.keys(kept).length) out[id] = { n: v.n, u: unit, h: [], ...kept };
+    }
+    return { foods: out, moved: true };
+  }
+
   // Ккал количества продукта: на 100 г или 100 мл, на штуку или на пачку.
   function kcalOf(key, qty, unit, factor, kcalTable) {
     const entry = kcalTable.get(foodId(key, unit));
@@ -348,6 +386,44 @@
     const { own, ownKcal, rest } = portionsOf(parts, qtys, table);
     const out = [];
     if (ownKcal > 0) for (const [i, qty] of own) out[i] = roundQty(parts[i].item, (qty * (kcal - rest)) / ownKcal);
+    return out;
+  }
+
+  // Одни и те же ли продукты в составах a и b: название, единица и количество, без кофе и пояснений.
+  function sameFoods(a, b) {
+    const foods = (body) => parseBody(body).filter((p) => p.item && !p.item.milk)
+      .map(({ item }) => `${foodId(item.key, item.unit)} ${item.qty * item.factor}`).join(";");
+    return foods(a) === foods(b);
+  }
+
+  // Количество продуктов состава, кроме кофе, при котором состав набирает kcal ккал: все продукты в одной пропорции
+  // от количества qtys, остаток округления забирают порции моих блюд. Пустой массив, если в составе есть то, чьи ккал
+  // неизвестны (продукт или молоко кофе без калорийности, часть без количества), или пересчитывать нечего.
+  function fitItems(parts, qtys, kcal, table) {
+    const items = [];
+    let coffee = 0;
+    let sum = 0;
+    for (const [i, { item, text }] of parts.entries()) {
+      if (!item) {
+        if (text.trim()) return [];
+        continue;
+      }
+      const qty = qtys[i] ?? item.qty;
+      if (!qty) continue;
+      const k = kcalOf(item.key, qty, item.unit, item.factor, table);
+      if (k === null) return [];
+      if (item.milk) coffee += k;
+      else {
+        items.push([i, qty]);
+        sum += k;
+      }
+    }
+    if (!sum) return [];
+    const out = [];
+    for (const [i, qty] of items) out[i] = roundQty(parts[i].item, (qty * (kcal - coffee)) / sum);
+    const now = [...qtys];
+    out.forEach((qty, i) => (now[i] = qty));
+    fitPortions(parts, now, kcal, table).forEach((qty, i) => (out[i] = qty));
     return out;
   }
 
@@ -449,7 +525,7 @@
     return { found, fresh };
   }
 
-  const api = { DEFAULTS, COFFEE_RE, keyOf, setAliases, unitKind, foodId, parseBody, segmentText, withCooked, coffeeText, portionName, addSegment, compose, kcalOf, delta, adapt, weightOf, fitPortions, followPortions, valueAt, withValue, stepQty, fmt, num, searchKey, searchFoods };
+  const api = { DEFAULTS, COFFEE_RE, keyOf, setAliases, unitKind, foodId, defaultEntries, rekeyFoods, parseBody, segmentText, withCooked, coffeeText, portionName, addSegment, compose, kcalOf, delta, adapt, weightOf, fitPortions, sameFoods, fitItems, followPortions, valueAt, withValue, stepQty, fmt, num, searchKey, searchFoods };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.FOODS = api;
 })(typeof window !== "undefined" ? window : globalThis);

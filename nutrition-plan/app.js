@@ -126,7 +126,7 @@
   const mealCodes = [...recipes.values()].filter((r) => !r.code.startsWith("SA"));
   const planTexts = new Set(PLAN.texts);
   // Блюдо плана вторым и дальше в приёме пищи хранится без кофе, потому что кофе приёма пищи стоит в первом блюде.
-  const planDishTexts = new Set(PLAN.texts.map((t) => dishText(splitHead(t).code, "")).filter(Boolean));
+  const planDishTexts = new Set(PLAN.texts.map((t) => dishOfText(t, "")).filter(Boolean));
 
   const meals = new Map();
   const days = [];
@@ -338,7 +338,7 @@
   const UNIT_LABEL = { г: "на 100 г", мл: "на 100 мл", "шт.": "за 1 шт.", пачка: "за пачку" };
 
   // text: название продукта так, как оно пишется в составе («батончик Nestlé Fitness»).
-  const defaultKcal = new Map(FOODS.DEFAULTS.map(([key, name, unit, kcal, note]) => [FOODS.keyOf(key), { name, text: key, unit, kcal, def: kcal, note }]));
+  const defaultKcal = new Map(FOODS.defaultEntries());
 
   // Своя калорийность и названия продуктов: { ключ: { n: название, u: единица, h: история для FOODS.valueAt,
   // off: день, с которого продукт удалён, a: названия, которые дал пользователь, последнее действует } }.
@@ -354,7 +354,12 @@
       datedNow = true;
     }
   }
-  if (datedNow) store(KCAL_KEY, foodKcal);
+  const rekeyed = FOODS.rekeyFoods(foodKcal);
+  if (rekeyed.moved) {
+    for (const id of Object.keys(foodKcal)) delete foodKcal[id];
+    Object.assign(foodKcal, rekeyed.foods);
+  }
+  if (datedNow || rekeyed.moved) store(KCAL_KEY, foodKcal);
 
   // Название продукта, данное пользователем, и название, под которым он был в плане или был добавлен.
   const ownName = (id) => foodKcal[id]?.a?.[foodKcal[id].a.length - 1];
@@ -663,11 +668,16 @@
   // поэтому остаётся от прежнего состава. null, если такого блюда в плане нет.
   function dishText(code, rest) {
     const source = code && PLAN.texts.find((t) => splitHead(t).code === code);
-    if (!source) return null;
+    return source ? dishOfText(source, rest) : null;
+  }
+
+  // Блюдо плана из текста плана source для приёма пищи с составом rest. null у текста без кода.
+  function dishOfText(source, rest) {
     const head = splitHead(source);
+    if (!head.code) return null;
     const food = head.rest.replace(COFFEE_RE, "").trim();
     const coffee = (rest.match(COFFEE_RE) || []).map((c) => c.trim()).join(" ");
-    return compose(code, head.kcal == null ? "" : String(head.kcal), coffee ? `${food} ${coffee}` : food);
+    return compose(head.code, head.kcal == null ? "" : String(head.kcal), coffee ? `${food} ${coffee}` : food);
   }
 
   // Варианты поля «Блюдо»: мои блюда, перекусы перед тренировкой и остальные блюда плана по группам.
@@ -973,7 +983,10 @@
       return;
     }
     const meal = meals.get(ed.key);
-    const back = code && code === splitHead(ed.start.plan).code;
+    // Блюдо, с которого начали, возвращается, только если в плане у этого кода те же продукты (у K2 есть текст
+    // с пачками для прошедших дней).
+    const start = splitHead(ed.start.plan);
+    const back = code && code === start.code && FOODS.sameFoods(start.rest, splitHead(dishText(code, "")).rest);
     const plan = back ? ed.start.plan : dishText(code, $("[name=comp]", ed.li).value);
     if (!plan) {
       refreshEditor();
@@ -1032,15 +1045,25 @@
     return true;
   }
 
-  // Ккал приёма пищи вписали руками: граммовка порций моих блюд подстраивается под них. Пропорция между
-  // порциями берётся из количества на момент входа в поле «Ккал» (fitFrom), промежуточные числа при наборе
-  // («2», «20») её не меняют.
-  function fitPortionsTo(kcal) {
-    const qtys = FOODS.fitPortions(ed.parts, ed.fitFrom || ed.qtys, kcal, editorTable(ed.iso));
+  // Подгоняет количество всех продуктов блока, кроме кофе, под kcal ккал. Пропорция берётся из количества на момент
+  // входа в поле «Ккал» (fitFrom), промежуточные числа при наборе («2», «20») её не меняют.
+  function fitItemsTo(kcal) {
+    const qtys = FOODS.fitItems(ed.parts, ed.fitFrom || ed.qtys, kcal, editorTable(ed.iso));
     if (!qtys.length) return;
     qtys.forEach((qty, i) => {
       ed.qtys[i] = qty;
       $(`.ed-item[data-i="${i}"] input`, ed.li).value = numText(qty);
+    });
+    const ta = $("[name=comp]", ed.li);
+    ta.value = FOODS.compose(ed.parts, ed.qtys);
+    autosize(ta);
+  }
+
+  // Ставит продуктам блока количество qtys в степперах и в «Составе».
+  function restoreQtys(qtys) {
+    ed.qtys = [...qtys];
+    ed.parts.forEach((part, i) => {
+      if (part.item) $(`.ed-item[data-i="${i}"] input`, ed.li).value = numText(qtyOf(i));
     });
     const ta = $("[name=comp]", ed.li);
     ta.value = FOODS.compose(ed.parts, ed.qtys);
@@ -1391,7 +1414,7 @@
   function foodRows() {
     const table = kcalTable();
     for (const [id, item] of usedFoods()) if (!table.has(id)) table.set(id, { name: item.name, unit: item.unit, kcal: null, def: null });
-    return [...table.entries()].filter(([id]) => !foodKcal[id]?.off).sort(([, a], [, b]) => a.name.localeCompare(b.name, "ru"));
+    return [...table.entries()].filter(([id, f]) => !foodKcal[id]?.off && !f.hidden).sort(([, a], [, b]) => a.name.localeCompare(b.name, "ru"));
   }
 
   // Строка продукта смахивается влево поверх полосы «Удалить», кнопка «Удалить» видна только с клавиатуры.
@@ -1461,7 +1484,8 @@
     const key = FOODS.keyOf(name);
     const used = usedFoods();
     const table = kcalTable();
-    const clash = [...table.keys(), ...used.keys()].find((other) => other !== id && other.split("|")[0] === key);
+    const clash = [...table.keys(), ...used.keys()]
+      .find((other) => other !== id && other.split("|")[0] === key && !table.get(other)?.hidden);
     if (clash) {
       toast(`Такой продукт уже есть: ${cap((table.get(clash) || used.get(clash)).name)}`);
       renderFoods();
@@ -2806,9 +2830,11 @@
           applyQtys();
         }
       } else if (t.matches("[name=kcal]")) {
-        // Ккал вписаны руками: порции моих блюд подстраиваются под них, дальше считаем от них и от текущего состава.
+        // Ккал вписаны руками: продукты блюда подстраиваются под них, дальше считаем от них и от текущего состава.
         const kcal = t.value.replace(/\D/g, "");
-        if (Number(kcal) > 0) fitPortionsTo(Number(kcal));
+        // Стёртое поле и число, с которым в поле вошли, возвращают количество на момент входа.
+        if (ed.fitFrom && (!kcal || kcal === ed.fitKcal)) restoreQtys(ed.fitFrom);
+        else if (Number(kcal) > 0) fitItemsTo(Number(kcal));
         ed.base = { kcal: kcal ? Number(kcal) : null, parts: FOODS.parseBody($("[name=comp]", ed.li).value) };
         refreshEditor();
       } else if (t.matches("[name=dish-weight]")) {
@@ -2982,7 +3008,10 @@
 
   document.addEventListener("focusin", (e) => {
     enterBlock(e.target);
-    if (ed && e.target.matches("[name=kcal]")) ed.fitFrom = [...ed.qtys];
+    if (ed && e.target.matches("[name=kcal]")) {
+      ed.fitFrom = [...ed.qtys];
+      ed.fitKcal = e.target.value.replace(/\D/g, "");
+    }
     // Нажатие на поле с выбранным продуктом начинает поиск заново.
     if (ed?.addId && e.target.matches("[name=add-find]")) clearFind();
   });
