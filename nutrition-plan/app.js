@@ -12,7 +12,8 @@
   const THEME_KEY = "np.v1.theme";
   const DISHES_KEY = "np.v1.dishes";
   const RECIPES_KEY = "np.v1.recipes";
-  const DATA_KEYS = [EDITS_KEY, WEIGHTS_KEY, KCAL_KEY, DISHES_KEY, RECIPES_KEY, THEME_KEY];
+  const COMMENTS_KEY = "np.v1.comments";
+  const DATA_KEYS = [EDITS_KEY, WEIGHTS_KEY, KCAL_KEY, DISHES_KEY, RECIPES_KEY, COMMENTS_KEY, THEME_KEY];
   // Копия на Яндекс Диске (ключ и что уже отправлено) хранится отдельно от данных и в файл копии не попадает.
   const DISK_KEY = "np.v1.disk";
 
@@ -83,6 +84,8 @@
   // [{ t, mode?, n? }] }. t, mode и n относятся к первому блюду.
   const edits = Object.fromEntries(Object.entries(load(EDITS_KEY)).filter(([, e]) => typeof e?.t === "string").map(([key, e]) => [key, MEALS.readEdit(e)]));
   const weights = load(WEIGHTS_KEY);
+  // Комментарии к дням: { "2026-12-14": текст }.
+  const comments = Object.fromEntries(Object.entries(load(COMMENTS_KEY)).filter(([, n]) => typeof n === "string"));
   // Мои блюда: { id: { n: название, t: состав без кода, ккал и кофе, p: true у блюда, которое встаёт
   // в приём пищи порцией, w: вес готового блюда в граммах, если его вписали, a: момент, когда блюдо убрали
   // в архив (ISO) } }.
@@ -549,13 +552,24 @@
   }
 
   function dayHtml(day) {
+    const past = day.iso && day.iso < today;
+    const cls = ["day"];
+    if (day.iso === today) cls.push("is-today");
+    if (past && !expanded.has(day.id)) cls.push("is-brief");
+    const what = day.iso ? dayShort(day) : day.name.toLowerCase();
+
+    return `<section class="${cls.join(" ")}" data-day="${esc(day.id)}" aria-label="${esc(cap(what))}">
+      ${headHtml(day)}
+      <ol class="meals">${day.meals.map(mealHtml).join("")}</ol>
+      ${day.iso ? `<button class="add-meal" type="button" data-add-meal>${icon("i-plus")}<span>Добавить приём пищи</span></button>` : ""}
+    </section>`;
+  }
+
+  // Шапка дня. editing: вместо комментария поле для него.
+  function headHtml(day, editing = false) {
     const isBase = !day.iso;
-    const isToday = day.iso === today;
     const past = !isBase && day.iso < today;
     const brief = past && !expanded.has(day.id);
-    const cls = ["day"];
-    if (isToday) cls.push("is-today");
-    if (brief) cls.push("is-brief");
 
     let title;
     if (isBase) {
@@ -583,17 +597,55 @@
     // Прошедший день сворачивается нажатием на любое место заголовка: кнопка растянута под ним.
     const toggle = past ? `<button class="d-toggle" type="button" data-toggle aria-expanded="${!brief}" aria-label="${esc(cap(what))}: состав"></button>` : "";
 
-    return `<section class="${cls.join(" ")}" data-day="${esc(day.id)}" aria-label="${esc(cap(what))}">
-      <header class="day-head">
+    // У базовой недели дат нет, и комментария к её дням нет.
+    const comment = isBase ? "" : comments[day.iso] || "";
+    const commentBtn = isBase ? "" : `<button class="d-comment-btn" type="button" data-comment aria-label="Комментарий к дню: ${esc(what)}">${icon("i-pen")}</button>`;
+    let commentRow = "";
+    if (editing) {
+      commentRow = `<textarea class="d-comment-in" rows="1" enterkeyhint="done" placeholder="Комментарий к дню" aria-label="Комментарий к дню: ${esc(what)}">${esc(comment)}</textarea>`;
+    } else if (comment) {
+      commentRow = `<p class="d-comment"><span class="visually-hidden">Комментарий: </span>${esc(comment)}</p>`;
+    }
+
+    return `<header class="day-head${commentRow ? " has-comment" : ""}">
         ${toggle}
         <span class="d-title">${title}</span>
         <span class="d-total">${changed ? `<s class="d-was"><span class="visually-hidden">в плане </span>${plan}</s>` : ""}<b>${total}</b><small>ккал</small></span>
         <button class="copy" type="button" aria-label="Скопировать состав за день: ${esc(what)}">${icon("i-copy")}</button>
+        ${commentBtn}
         <span class="d-sub">${load}${water}</span>
-      </header>
-      <ol class="meals">${day.meals.map(mealHtml).join("")}</ol>
-      ${isBase ? "" : `<button class="add-meal" type="button" data-add-meal>${icon("i-plus")}<span>Добавить приём пищи</span></button>`}
-    </section>`;
+        ${commentRow}
+      </header>`;
+  }
+
+  // Открывает в шапке дня section поле комментария, курсор в конце текста. Открытое поле карандаш не трогает:
+  // фокус из поля уже ушёл, и оно закроется само.
+  function openComment(section) {
+    if ($(".d-comment-in", section)) return;
+    const day = dayById.get(section.dataset.day);
+    const head = $(".day-head", section);
+    head.outerHTML = headHtml(day, true);
+    const ta = $(".d-comment-in", section);
+    ta.dataset.was = comments[day.iso] || "";
+    autosize(ta);
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  // Комментарий сохраняется по мере набора, пустой удаляется.
+  function setComment(ta, value) {
+    const iso = dayById.get(ta.closest(".day").dataset.day).iso;
+    const text = value.trim();
+    if (text === (comments[iso] || "")) return;
+    if (text) comments[iso] = text;
+    else delete comments[iso];
+    if (!store(COMMENTS_KEY, comments)) toast("Не получилось сохранить комментарий на устройстве");
+  }
+
+  function closeComment(ta) {
+    const section = ta.closest(".day");
+    if (!section) return;
+    $(".day-head", section).outerHTML = headHtml(dayById.get(section.dataset.day));
   }
 
   function weekHtml(week) {
@@ -3018,6 +3070,11 @@
       else if (name === "swap") startSwap(key);
       return;
     }
+    const commentBtn = t.closest("[data-comment]");
+    if (commentBtn) {
+      openComment(commentBtn.closest(".day"));
+      return;
+    }
     const copyBtn = t.closest(".copy");
     if (copyBtn) {
       copyDay(dayById.get(copyBtn.closest(".day").dataset.day), copyBtn);
@@ -3095,6 +3152,11 @@
       const f = kcalTable().get(row.dataset.food);
       row.classList.toggle("is-edited", Boolean(f && f.def != null && f.kcal !== f.def));
       if (f?.def != null) $(".f-was", row).textContent = wasText(row.dataset.food, f.def);
+      return;
+    }
+    if (t.matches(".d-comment-in")) {
+      autosize(t);
+      setComment(t, t.value);
       return;
     }
     if (t.matches("[data-week]")) {
@@ -3241,9 +3303,41 @@
     if (ed?.addId && e.target.matches("[name=add-find]")) clearFind();
   });
 
+  // Палец или кнопка мыши прижаты к экрану.
+  let pressed = false;
+  document.addEventListener("pointerdown", () => {
+    pressed = true;
+  }, true);
+  for (const type of ["pointerup", "pointercancel"]) {
+    document.addEventListener(type, () => {
+      pressed = false;
+    }, true);
+  }
+
+  // Поле комментария, из которого ушёл фокус. Шапка без поля ниже, поэтому поле закрывается, когда click
+  // уже нашёл элемент под пальцем, но до обработчиков, которые считают прокрутку. Нажатие на кнопку той же
+  // шапки сначала обрабатывается, потом поле закрывается.
+  let leftComment = null;
+  document.addEventListener("click", (e) => {
+    const ta = leftComment;
+    leftComment = null;
+    if (ta?.isConnected && !ta.closest(".day-head").contains(e.target)) closeComment(ta);
+  }, true);
+
   // Новое название продукта сохраняется, когда уходишь из поля: нажатием «Готово» или в другое место.
   document.addEventListener("focusout", (e) => {
-    if (e.target.matches(".f-rename")) renameFood(e.target.closest(".f-item"), e.target.value);
+    const t = e.target;
+    if (t.matches(".f-rename")) renameFood(t.closest(".f-item"), t.value);
+    if (t.matches(".d-comment-in")) {
+      leftComment = t;
+      const done = new AbortController();
+      const close = () => {
+        done.abort();
+        setTimeout(() => t.isConnected && closeComment(t));
+      };
+      if (!pressed) close();
+      else for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, close, { signal: done.signal });
+    }
   });
 
   // Поле количества или калорийности после ввода показывает число в обычном виде.
@@ -3316,6 +3410,10 @@
         e.preventDefault();
         saveEditor();
       }
+    } else if (t.matches(".d-comment-in") && (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey))) {
+      e.preventDefault();
+      if (e.key === "Escape") setComment(t, t.dataset.was);
+      t.blur();
     } else if (t.matches("[data-week]") && e.key === "Enter") {
       t.blur();
     } else if (e.key === "Escape" && swapFrom) {
