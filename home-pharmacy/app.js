@@ -1,12 +1,10 @@
-// Страница аптечки: список, поиск, форма, общий список и копия данных в файле.
+// Страница аптечки: список, поиск, форма и общий список.
 (function () {
 "use strict";
 
 const {CATS,CAT,TAGS,UNITS,MON,norm,pl,uid,st,mmyy,clean,addPacks}=window.MEDS;
-const BACKUP=window.BACKUP,SYNC=window.SYNC;
+const SYNC=window.SYNC;
 const MEDS_KEY='hp.v1.meds',SYNC_KEY='hp.v1.sync';
-// Ключи, которые попадают в файл копии. Ключа общего списка среди них нет.
-const DATA_KEYS=[MEDS_KEY];
 // Правка уходит через секунду, чтобы несколько нажатий подряд ушли вместе. Чужие правки проверяются раз в 10 с.
 const SEND_DELAY=1000,POLL=10000;
 const $=i=>document.getElementById(i);
@@ -39,7 +37,7 @@ function render(){
   const groups=CATS.map(([k,t])=>[k,t,vis.filter(([,m])=>m.cat===k)]).filter(g=>g[2].length);
   $('nav').innerHTML=groups.map(([k,t])=>`<a href="#${k}">${t}</a>`).join('');
   $('list').innerHTML=(tag?`<p class="hint" style="margin-top:22px">${TAGS[tag][1]} <button type="button" class="link" style="color:inherit" data-a="mode" data-m="all">Показать всё</button></p>`:'')+groups.map(([k,t,a])=>`<section id="${k}"><h2>${t} <small>${a.length}</small></h2><div class="grid">${a.map(card).join('')}</div></section>`).join('')+(all.length&&!vis.length?`<p style="margin-top:28px">${words.length?'По такому запросу ничего нет.':mode==='bad'?'Просроченного нет.':'Ничего не найдено.'} <button type="button" class="link" data-a="reset">Показать всё</button></p>`:'');
-  $('msg').innerHTML=all.length?'':'Аптечка пуста. Нажмите «Добавить», чтобы внести первое лекарство. <button type="button" class="link" data-a="data">Подключить общий список</button><button type="button" class="link" data-a="import">Загрузить из файла</button>';
+  $('msg').innerHTML=all.length?'':'Аптечка пуста. Нажмите «Добавить», чтобы внести первое лекарство. <button type="button" class="link" data-a="data">Подключить общий список</button>';
   if(fk)document.querySelector(`[data-k="${CSS.escape(fk)}"]`)?.focus({preventScroll:true});
 }
 
@@ -94,7 +92,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
     else drop(id,m,`${m.name}: закончилось, убрано из списка.`)}
   else if(a==='addpack'){readForm();const l=draft.m.packs.at(-1);draft.m.packs.push({...blank(),unit:l?.unit||'пачка'});drawForm();$('m'+(draft.m.packs.length-1)).focus()}
   else if(a==='rmpack'){readForm();draft.m.packs.splice(+b.dataset.i,1);drawForm()}
-  else if(a==='import')$('data-file').click();
   else if(a==='data')$('data').scrollIntoView();
   else if(a==='close')shut();
   else if(a==='del'){const i=draft.id,o=meds.get(i);shut();if(o)drop(i,o,`${o.name}: удалено из списка.`)}
@@ -112,25 +109,7 @@ $('f').addEventListener('submit',e=>{e.preventDefault();const t=twin();readForm(
 $('copy').onclick=async()=>{const t=CATS.map(([k,n])=>{const a=[...meds].filter(([,m])=>m.cat===k).sort(byName);return a.length?n+'\n'+a.map(([,m])=>`- ${m.name}${m.he?` (\u2068${m.he}\u2069)`:''}${m.dose?' '+m.dose:''}: `+m.packs.map(p=>`${p.qty} ${pl(p.qty,UNITS[p.unit])} ${p.exp?'до '+mmyy(p.exp):'(срок неизвестен)'}`).join(', ')).join('\n'):''}).filter(Boolean).join('\n\n');
   try{await navigator.clipboard.writeText(t);toast('Список скопирован.')}catch{toast('Браузер не дал скопировать список.')}};
 
-/* Копия данных в файле */
-
 const timeText=d=>d.toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
-
-// В приложении с экрана «Домой» ссылка на скачивание открывает просмотр файла вместо сохранения
-// (WebKit bug 275288), поэтому там файл уходит в меню «Поделиться».
-$('data-export').onclick=()=>{const now=new Date(),name=BACKUP.fileName(now),file=new File([BACKUP.pack(localStorage,DATA_KEYS,now)],name,{type:'application/json'});
-  if(navigator.standalone&&navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')toast('Не получилось выгрузить данные.')});return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click()};
-
-$('data-file').onchange=async e=>{const[file]=e.target.files;if(!file)return;const text=await file.text();
-  // Значение сбрасывается, чтобы повторный выбор того же файла тоже дал change.
-  e.target.value='';
-  const b=BACKUP.unpack(text),list=b?.data?.[MEDS_KEY];
-  if(!list||typeof list!=='object'){toast('В файле нет списка лекарств.');return}
-  const n=Object.keys(list).length;
-  if(meds.size&&!confirm(`Заменить весь ${sync.token?'общий список на обоих телефонах':'список на этом устройстве'} списком из файла от ${timeText(b.exported)} (${n} ${pl(n,['лекарство','лекарства','лекарств'])})?`))return;
-  if(!BACKUP.restore(localStorage,DATA_KEYS,b.data)){toast('Не получилось сохранить данные на устройстве.');return}
-  read();syncSoon();mode='all';tag='';$('q').value='';render();scrollTo(0,0);toast('Данные загружены.')};
 
 /* Общий список */
 

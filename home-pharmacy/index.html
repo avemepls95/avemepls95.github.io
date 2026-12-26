@@ -40,12 +40,6 @@
 <button class="go" type="submit" id="sync-on">Подключить</button>
 </form>
 <button class="btn" type="button" id="sync-off" hidden>Отключить на этом телефоне</button>
-<h3>Копия в файле</h3>
-<div class="row" style="margin-top:10px">
-<button class="btn" type="button" id="data-export">Выгрузить</button>
-<button class="btn" type="button" data-a="import">Загрузить</button>
-<input type="file" id="data-file" accept="application/json,.json" hidden>
-</div>
 </section>
 <footer>
 <p>Лекарство считается годным до последнего дня указанного месяца. Жёлтым отмечено то, что истекает в ближайшие три месяца.</p>
@@ -56,7 +50,6 @@
 <dialog id="dlg" aria-labelledby="dt"><form id="f" autocomplete="off"></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="meds.js"></script>
-<script src="backup.js"></script>
 <script src="sync.js"></script>
 <script src="app.js"></script>
 </body>

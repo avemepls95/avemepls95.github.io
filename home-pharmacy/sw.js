@@ -1,12 +1,11 @@
 // Версию меняем при каждой публикации, чтобы телефон забрал новые файлы.
-const CACHE = "pharmacy-2026-12-26-2";
+const CACHE = "pharmacy-2026-12-26-3";
 const ASSETS = [
   "./",
   "index.html",
   "styles.css",
   "app.js",
   "meds.js",
-  "backup.js",
   "sync.js",
   "manifest.webmanifest",
   "icons/apple-touch-icon.png",
