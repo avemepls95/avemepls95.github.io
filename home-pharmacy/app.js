@@ -60,8 +60,8 @@ function packRow(p,i,n){const y=new Date().getFullYear(),ys=[];for(let k=y-3;k<=
   return `<fieldset data-p="${esc(p.id)}"><legend>${n>1?'Срок '+(i+1):'Срок и количество'}</legend><div class="two"><label>Месяц<select id="m${i}">${opt([['','не указан'],...MON.map((t,k)=>[String(k+1).padStart(2,'0'),String(k+1).padStart(2,'0')+', '+t])],p.exp.slice(5))}</select></label><label>Год<select id="y${i}">${opt([['','не указан'],...ys],py)}</select></label></div><div class="two"><label>Сколько<input id="n${i}" type="number" inputmode="numeric" min="1" max="999" value="${p.qty}"></label><label>Чего<select id="u${i}">${opt(Object.keys(UNITS).map(k=>[k,UNITS[k][2]]),p.unit)}</select></label></div><label>Заметка<input id="t${i}" maxlength="160" value="${esc(p.note)}"></label>${n>1?`<button type="button" class="link del" data-a="rmpack" data-i="${i}" style="justify-self:start">Убрать этот срок</button>`:''}</fieldset>`}
 function readForm(){if(!draft)return;const m=draft.m;for(const[k,i]of[['name','fn'],['he','fh'],['dose','fd'],['use','fu'],['cat','fc'],['tag','ft']])m[k]=$(i).value;m.discard=$('fx').checked;
   m.packs.forEach((p,i)=>{const a=$('m'+i).value,y=$('y'+i).value;p.half=!!a!==!!y;p.rawm=a;p.rawy=y;p.exp=a&&y?y+'-'+a:'';p.qty=Math.min(999,Math.max(1,parseInt($('n'+i).value)||1));p.unit=$('u'+i).value;p.note=$('t'+i).value.trim()})}
-function drawForm(){const{id,m}=draft;
-  $('f').innerHTML=`<h2 id="dt">${id?'Изменить лекарство':'Новое лекарство'}</h2>
+function drawForm(){const{id,m}=draft,y=document.querySelector('.fields')?.scrollTop||0;
+  $('f').innerHTML=`<h2 id="dt" tabindex="-1" autofocus>${id?'Изменить лекарство':'Новое лекарство'}</h2><div class="fields">
 <label>Название<input id="fn" required maxlength="120" list="names" value="${esc(m.name)}"></label><datalist id="names">${id?'':[...meds.values()].map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><p class="hint" id="same"></p>
 <label>Название на иврите, если есть<input id="fh" maxlength="120" dir="auto" lang="he" value="${esc(m.he)}"></label>
 <div class="two"><label>Дозировка<input id="fd" maxlength="60" placeholder="например, 500 мг" value="${esc(m.dose)}"></label><label>Раздел<select id="fc">${opt(CATS,m.cat)}</select></label></div>
@@ -70,12 +70,23 @@ ${m.packs.map((p,i,a)=>packRow(p,i,a.length)).join('')}
 <button type="button" class="link" data-a="addpack" style="justify-self:start">Ещё пачка с другим сроком</button>
 <label>Не сочетать с похожими<select id="ft">${opt([['','нет'],...Object.entries(TAGS).map(([k,t])=>[k,t[0]])],m.tag)}</select></label>
 <label class="check"><input id="fx" type="checkbox"${m.discard?' checked':''}>После срока обязательно выбросить</label>
-<div class="acts"><button class="go" type="submit">Сохранить</button><button class="link" type="button" data-a="close">Отмена</button>${id?'<button class="link del" type="button" data-a="del">Удалить</button>':''}</div>`;
-  m.packs.forEach((p,i)=>{if(p.half){$('m'+i).value=p.rawm;$('y'+i).value=p.rawy}});same()}
+</div><div class="acts"><button class="go" type="submit">Сохранить</button><button class="link" type="button" data-a="close">Отмена</button>${id?'<button class="link del" type="button" data-a="del">Удалить</button>':''}</div>`;
+  document.querySelector('.fields').scrollTop=y;m.packs.forEach((p,i)=>{if(p.half){$('m'+i).value=p.rawm;$('y'+i).value=p.rawy}});same()}
 const twin=()=>draft&&!draft.id&&[...meds].find(([,m])=>norm(m.name)===norm($('fn').value)&&norm($('fn').value));
 function same(){$('same').textContent=twin()?'Такое лекарство уже есть. Новая пачка добавится в его карточку.':''}
 const blank=()=>({id:uid(),exp:'',qty:1,unit:'пачка',note:''});
-function open(id,d){draft=d||{id,m:id?structuredClone(meds.get(id)):{name:'',he:'',dose:'',cat:'other',use:'',tag:'',discard:false,packs:[blank()]}};if(!draft.m.packs.length)draft.m.packs.push(blank());drawForm();if(!$('dlg').open)$('dlg').showModal();if(!id&&!d)$('fn').focus()}
+function open(id,d){draft=d||{id,m:id?structuredClone(meds.get(id)):{name:'',he:'',dose:'',cat:'other',use:'',tag:'',discard:false,packs:[blank()]}};if(!draft.m.packs.length)draft.m.packs.push(blank());$('f').replaceChildren();drawForm();if(!$('dlg').open){lock();$('dlg').showModal()}
+  // На телефоне клавиатура сразу закрыла бы половину окна, поэтому она появляется по нажатию на поле.
+  if(!id&&!d&&matchMedia('(pointer:fine)').matches)$('fn').focus()}
+// Пока окно открыто, страница под ним закреплена, после закрытия возвращается на то же место.
+let pageY=0;
+function lock(){pageY=scrollY;document.documentElement.style.setProperty('--top',-pageY+'px');document.documentElement.classList.add('lock');fit()}
+function unlock(){document.documentElement.classList.remove('lock','keys');scrollTo({top:pageY,behavior:'instant'})}
+// Клавиатура айфона не уменьшает страницу, видимую часть экрана сообщает visualViewport.
+function fit(){const v=window.visualViewport,h=document.documentElement;if(!v||!h.classList.contains('lock')||v.scale>1.01)return;
+  h.style.setProperty('--vt',v.offsetTop+'px');h.style.setProperty('--vh',v.height+'px');h.classList.toggle('keys',innerHeight-v.height>120);
+  const a=document.activeElement;if(a?.closest?.('.fields'))a.scrollIntoView({block:'nearest'})}
+window.visualViewport?.addEventListener('resize',fit);window.visualViewport?.addEventListener('scroll',fit);
 const shut=()=>{draft=null;$('dlg').close()};
 
 function drop(id,m,text){if(save(id,null))toast(text,()=>save(id,m))}
@@ -98,7 +109,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 });
 $('add').onclick=()=>open('');
 $('q').oninput=()=>{tag='';render()};
-$('dlg').addEventListener('close',()=>{draft=null});
+$('dlg').addEventListener('close',()=>{draft=null;unlock()});
 $('f').addEventListener('input',e=>{if(e.target.id==='fn')same()});
 $('f').addEventListener('submit',e=>{e.preventDefault();const t=twin();readForm();const h=draft.m.packs.findIndex(p=>p.half);
   if(h>=0){$('same').textContent='Укажите и месяц, и год. Если срок неизвестен, оставьте оба поля пустыми.';$((draft.m.packs[h].rawm?'y':'m')+h).focus();return}
