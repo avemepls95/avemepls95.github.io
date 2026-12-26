@@ -47,7 +47,16 @@
     }
   }
 
-  const api = { pack, unpack, restore };
+  const pad = (n) => String(n).padStart(2, "0");
+
+  // Имя файла копии по местному времени с точностью до секунды.
+  function fileName(now) {
+    const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const time = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+    return `Домашняя аптечка ${date} ${time}.json`;
+  }
+
+  const api = { fileName, pack, unpack, restore };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.BACKUP = api;
 })(typeof window !== "undefined" ? window : globalThis);

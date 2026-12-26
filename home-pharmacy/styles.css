@@ -103,6 +103,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--shelf);font-weight:500;font-size:15px;text-decoration:none}
 .btn:hover{background:var(--soft)}
 [hidden]{display:none!important}
-#disk-form{padding:0;display:flex;gap:10px;max-width:520px;margin-bottom:10px}
-#disk-form input{flex:1}
-.disk-err{color:var(--red)}
+#sync-form{padding:0;display:flex;gap:10px;max-width:520px;margin-bottom:10px}
+#sync-form input{flex:1}
+.sync-err{color:var(--red)}

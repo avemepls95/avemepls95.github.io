@@ -33,22 +33,18 @@
 <div id="msg" role="status"></div>
 <div id="list"></div>
 <section id="data">
-<h2>Данные</h2>
-<p>Список хранится на этом устройстве. На сайте его нет.</p>
-<div class="row">
+<h2>Общий список</h2>
+<p id="sync-state" aria-live="polite"></p>
+<form id="sync-form" autocomplete="off">
+<input type="text" id="sync-token" placeholder="Ключ" aria-label="Ключ общего списка" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+<button class="go" type="submit" id="sync-on">Подключить</button>
+</form>
+<button class="btn" type="button" id="sync-off" hidden>Отключить на этом телефоне</button>
+<h3>Копия в файле</h3>
+<div class="row" style="margin-top:10px">
 <button class="btn" type="button" id="data-export">Выгрузить</button>
 <button class="btn" type="button" data-a="import">Загрузить</button>
 <input type="file" id="data-file" accept="application/json,.json" hidden>
-</div>
-<h3>Копия на Яндекс Диске</h3>
-<p id="disk-state" aria-live="polite"></p>
-<form id="disk-form" autocomplete="off">
-<input type="text" id="disk-token" placeholder="Ключ" aria-label="Ключ Яндекс Диска" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
-<button class="go" type="submit">Сохранить</button>
-</form>
-<div class="row">
-<a class="btn" id="disk-get" href="https://oauth.yandex.ru/authorize?response_type=token&amp;client_id=52f11275343e408a842eff978be6c937" target="_blank" rel="noopener">Получить ключ</a>
-<button class="btn" type="button" id="disk-off" hidden>Отключить</button>
 </div>
 </section>
 <footer>
@@ -61,7 +57,7 @@
 <div id="toast" role="status" hidden></div>
 <script src="meds.js"></script>
 <script src="backup.js"></script>
-<script src="disk.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
