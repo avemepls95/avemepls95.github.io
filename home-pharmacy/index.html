@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Домашняя аптечка</title>
+<meta name="description" content="Лекарства дома: сроки годности и количество">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b4fd0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Аптечка">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div class="wrap">
+<h1>Домашняя аптечка</h1>
+<div id="sum" role="group" aria-label="Что показать"></div>
+</div></header>
+<div id="bar"><div class="wrap">
+<div class="tools">
+<input id="q" type="search" placeholder="Название или симптом" aria-label="Поиск по аптечке" autocomplete="off">
+<button class="go" id="add" type="button">Добавить</button>
+</div>
+<nav id="nav" aria-label="Разделы"></nav>
+</div></div>
+<main class="wrap">
+<div id="msg" role="status"></div>
+<div id="list"></div>
+<section id="data">
+<h2>Данные</h2>
+<p>Список хранится на этом устройстве. На сайте его нет.</p>
+<div class="row">
+<button class="btn" type="button" id="data-export">Выгрузить</button>
+<button class="btn" type="button" data-a="import">Загрузить</button>
+<input type="file" id="data-file" accept="application/json,.json" hidden>
+</div>
+<h3>Копия на Яндекс Диске</h3>
+<p id="disk-state" aria-live="polite"></p>
+<form id="disk-form" autocomplete="off">
+<input type="text" id="disk-token" placeholder="Ключ" aria-label="Ключ Яндекс Диска" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+<button class="go" type="submit">Сохранить</button>
+</form>
+<div class="row">
+<a class="btn" id="disk-get" href="https://oauth.yandex.ru/authorize?response_type=token&amp;client_id=52f11275343e408a842eff978be6c937" target="_blank" rel="noopener">Получить ключ</a>
+<button class="btn" type="button" id="disk-off" hidden>Отключить</button>
+</div>
+</section>
+<footer>
+<p>Лекарство считается годным до последнего дня указанного месяца. Жёлтым отмечено то, что истекает в ближайшие три месяца.</p>
+<p>Описания короткие и не заменяют инструкцию или совет врача.</p>
+<button class="link" id="copy" type="button">Скопировать весь список</button>
+</footer>
+</main>
+<dialog id="dlg" aria-labelledby="dt"><form id="f" autocomplete="off"></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="meds.js"></script>
+<script src="backup.js"></script>
+<script src="disk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
