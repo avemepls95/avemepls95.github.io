@@ -82,8 +82,6 @@ form input:not([type=checkbox]),select{width:100%;height:46px;border:1px solid v
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .check{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px}
 .check input{width:22px;height:22px;accent-color:var(--blue);flex:none}
-fieldset{border:1px solid var(--line);border-radius:12px;margin:0;padding:12px;display:grid;gap:10px}
-legend{padding:0 6px;font-size:14px;color:var(--mute)}
 .hint{margin:0;font-size:14px;background:var(--yel);color:var(--yelink);border-radius:8px;padding:8px 10px}
 .hint:empty{display:none}
 .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -124,3 +122,13 @@ html.lock body{position:fixed;inset:var(--top,0) 0 auto;width:100%}
 #f .acts{padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
 html.keys #f .acts{padding-bottom:8px}
 }
+/* Пачка в окне: свёрнута в одну строку, поля открываются по нажатию. */
+.pk{border:1px solid var(--line);border-radius:12px}
+.pk summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;min-height:52px;padding:8px 12px;cursor:pointer;list-style:none;border-radius:12px}
+.pk summary::-webkit-details-marker{display:none}
+.pk summary:hover{background:var(--soft)}
+.pk .cnt{color:var(--mute);text-align:right}
+.pk .note{grid-column:1/-1;margin:0;overflow-wrap:anywhere}
+.pk svg{width:20px;height:20px;color:var(--mute)}
+.pk[open] svg{transform:rotate(180deg)}
+.pkf{display:grid;gap:10px;padding:4px 12px 12px}

@@ -56,10 +56,12 @@ function save(id,m){read();m?meds.set(id,m):meds.delete(id);
   render();return ok}
 
 const opt=(a,v)=>a.map(([k,t])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(t)}</option>`).join('');
+// Строка свёрнутой пачки в окне: срок, количество и заметка.
+const packSum=p=>`${p.half?'<span class="exp bad">срок указан не полностью</span>':pill(p.exp)}<span class="cnt">${p.qty} ${pl(p.qty,UNITS[p.unit])}</span>${CHEV}${p.note?`<span class="note">${esc(p.note)}</span>`:''}`;
 function packRow(p,i,n){const y=new Date().getFullYear(),ys=[];for(let k=y-3;k<=y+10;k++)ys.push([String(k),String(k)]);const py=p.exp.slice(0,4);if(py&&!ys.some(a=>a[0]===py))ys.unshift([py,py]);
-  return `<fieldset data-p="${esc(p.id)}"><legend>${n>1?'Срок '+(i+1):'Срок и количество'}</legend><div class="two"><label>Месяц<select id="m${i}">${opt([['','не указан'],...MON.map((t,k)=>[String(k+1).padStart(2,'0'),String(k+1).padStart(2,'0')+', '+t])],p.exp.slice(5))}</select></label><label>Год<select id="y${i}">${opt([['','не указан'],...ys],py)}</select></label></div><div class="two"><label>Сколько<input id="n${i}" type="number" inputmode="numeric" min="1" max="999" value="${p.qty}"></label><label>Чего<select id="u${i}">${opt(Object.keys(UNITS).map(k=>[k,UNITS[k][2]]),p.unit)}</select></label></div><label>Заметка<input id="t${i}" maxlength="160" value="${esc(p.note)}"></label>${n>1?`<button type="button" class="link del" data-a="rmpack" data-i="${i}" style="justify-self:start">Убрать этот срок</button>`:''}</fieldset>`}
+  return `<details class="pk" data-i="${i}"${p.open?' open':''}><summary>${packSum(p)}</summary><div class="pkf"><div class="two"><label>Месяц<select id="m${i}">${opt([['','не указан'],...MON.map((t,k)=>[String(k+1).padStart(2,'0'),String(k+1).padStart(2,'0')+', '+t])],p.exp.slice(5))}</select></label><label>Год<select id="y${i}">${opt([['','не указан'],...ys],py)}</select></label></div><div class="two"><label>Сколько<input id="n${i}" type="number" inputmode="numeric" min="1" max="999" value="${p.qty}"></label><label>Чего<select id="u${i}">${opt(Object.keys(UNITS).map(k=>[k,UNITS[k][2]]),p.unit)}</select></label></div><label>Заметка<input id="t${i}" maxlength="160" value="${esc(p.note)}"></label>${n>1?`<button type="button" class="link del" data-a="rmpack" data-i="${i}" style="justify-self:start">Убрать этот срок</button>`:''}</div></details>`}
 function readForm(){if(!draft)return;const m=draft.m;for(const[k,i]of[['name','fn'],['he','fh'],['dose','fd'],['use','fu'],['cat','fc'],['tag','ft']])m[k]=$(i).value;m.discard=$('fx').checked;
-  m.packs.forEach((p,i)=>{const a=$('m'+i).value,y=$('y'+i).value;p.half=!!a!==!!y;p.rawm=a;p.rawy=y;p.exp=a&&y?y+'-'+a:'';p.qty=Math.min(999,Math.max(1,parseInt($('n'+i).value)||1));p.unit=$('u'+i).value;p.note=$('t'+i).value.trim()})}
+  m.packs.forEach((p,i)=>{const a=$('m'+i).value,y=$('y'+i).value;p.half=!!a!==!!y;p.rawm=a;p.rawy=y;p.exp=a&&y?y+'-'+a:'';p.qty=Math.min(999,Math.max(1,parseInt($('n'+i).value)||1));p.unit=$('u'+i).value;p.note=$('t'+i).value.trim();p.open=document.querySelector(`.pk[data-i="${i}"]`).open})}
 function drawForm(){const{id,m}=draft,y=document.querySelector('.fields')?.scrollTop||0;
   $('f').innerHTML=`<h2 id="dt" tabindex="-1" autofocus>${id?'Изменить лекарство':'Новое лекарство'}</h2><div class="fields">
 <label>Название<input id="fn" required maxlength="120" list="names" value="${esc(m.name)}"></label><datalist id="names">${id?'':[...meds.values()].map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><p class="hint" id="same"></p>
@@ -75,7 +77,7 @@ ${m.packs.map((p,i,a)=>packRow(p,i,a.length)).join('')}
 const twin=()=>draft&&!draft.id&&[...meds].find(([,m])=>norm(m.name)===norm($('fn').value)&&norm($('fn').value));
 function same(){$('same').textContent=twin()?'Такое лекарство уже есть. Новая пачка добавится в его карточку.':''}
 const blank=()=>({id:uid(),exp:'',qty:1,unit:'пачка',note:''});
-function open(id,d){draft=d||{id,m:id?structuredClone(meds.get(id)):{name:'',he:'',dose:'',cat:'other',use:'',tag:'',discard:false,packs:[blank()]}};if(!draft.m.packs.length)draft.m.packs.push(blank());$('f').replaceChildren();drawForm();if(!$('dlg').open){lock();$('dlg').showModal()}
+function open(id,d){draft=d||{id,m:id?structuredClone(meds.get(id)):{name:'',he:'',dose:'',cat:'other',use:'',tag:'',discard:false,packs:[{...blank(),open:true}]}};if(!draft.m.packs.length)draft.m.packs.push({...blank(),open:true});$('f').replaceChildren();drawForm();if(!$('dlg').open){lock();$('dlg').showModal()}
   // На телефоне клавиатура сразу закрыла бы половину окна, поэтому она появляется по нажатию на поле.
   if(!id&&!d&&matchMedia('(pointer:fine)').matches)$('fn').focus()}
 // Пока окно открыто, страница под ним закреплена, после закрытия возвращается на то же место.
@@ -101,7 +103,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
     else if(p.qty>1){p.qty--;save(id,n)}
     else if(n.packs.length>1){n.packs=n.packs.filter(x=>x!==p);if(save(id,n))toast(`${m.name}: ${p.exp?'срок '+mmyy(p.exp):'пачка'} убран${p.exp?'':'а'}.`,()=>save(id,m))}
     else drop(id,m,`${m.name}: закончилось, убрано из списка.`)}
-  else if(a==='addpack'){readForm();const l=draft.m.packs.at(-1);draft.m.packs.push({...blank(),unit:l?.unit||'пачка'});drawForm();$('m'+(draft.m.packs.length-1)).focus()}
+  else if(a==='addpack'){readForm();const l=draft.m.packs.at(-1);for(const p of draft.m.packs)p.open=false;draft.m.packs.push({...blank(),unit:l?.unit||'пачка',open:true});drawForm();$('m'+(draft.m.packs.length-1)).focus()}
   else if(a==='rmpack'){readForm();draft.m.packs.splice(+b.dataset.i,1);drawForm()}
   else if(a==='data')$('data').scrollIntoView();
   else if(a==='close')shut();
@@ -110,9 +112,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 $('add').onclick=()=>open('');
 $('q').oninput=()=>{tag='';render()};
 $('dlg').addEventListener('close',()=>{draft=null;unlock()});
-$('f').addEventListener('input',e=>{if(e.target.id==='fn')same()});
+$('f').addEventListener('input',e=>{if(e.target.id==='fn')same();
+  const d=e.target.closest('.pk');if(d){readForm();d.firstElementChild.innerHTML=packSum(draft.m.packs[d.dataset.i])}});
+// Поле с ошибкой в свёрнутой пачке браузер показать не может, пачка раскрывается.
+$('f').addEventListener('invalid',e=>{const d=e.target.closest('.pk');if(d)d.open=true},true);
 $('f').addEventListener('submit',e=>{e.preventDefault();const t=twin();readForm();const h=draft.m.packs.findIndex(p=>p.half);
-  if(h>=0){$('same').textContent='Укажите и месяц, и год. Если срок неизвестен, оставьте оба поля пустыми.';$((draft.m.packs[h].rawm?'y':'m')+h).focus();return}
+  if(h>=0){$('same').textContent='Укажите и месяц, и год. Если срок неизвестен, оставьте оба поля пустыми.';document.querySelector(`.pk[data-i="${h}"]`).open=true;$((draft.m.packs[h].rawm?'y':'m')+h).focus();return}
   const m=clean(draft.m);m.name=m.name.trim();m.he=m.he.trim();if(!m.name){$('fn').focus();return}
   let id=draft.id;
   if(t){id=t[0];const o=addPacks(meds.get(id),m.packs);if(m.he&&!o.he)o.he=m.he;if(save(id,o)){shut();toast(`${o.name}: добавлено в карточку.`)}return}
