@@ -132,3 +132,4 @@ html.keys #f .acts{padding-bottom:8px}
 .pk svg{width:20px;height:20px;color:var(--mute)}
 .pk[open] svg{transform:rotate(180deg)}
 .pkf{display:grid;gap:10px;padding:4px 12px 12px}
+.row{display:flex;flex-wrap:wrap;gap:10px}

@@ -2,7 +2,7 @@
 (function () {
 "use strict";
 
-const {CATS,CAT,TAGS,UNITS,MON,norm,pl,uid,st,mmyy,clean,addPacks}=window.MEDS;
+const {CATS,CAT,TAGS,UNITS,MON,norm,pl,uid,st,mmyy,clean,addPacks,setMute,nags}=window.MEDS;
 const SYNC=window.SYNC;
 const MEDS_KEY='hp.v1.meds',SYNC_KEY='hp.v1.sync';
 // Правка уходит через секунду, чтобы несколько нажатий подряд ушли вместе. Чужие правки проверяются раз в 10 с.
@@ -21,12 +21,12 @@ const pill=e=>{const s=st(e);return `<span class="exp ${s}">${s==='none'?'сро
 const byExp=(a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1;
 // Свёрнутая карточка: название и назначение. Сроки, количество и метки открываются по нажатию.
 function card([id,m]){
-  const i=esc(id),n=esc(m.name),on=opened.has(id),packs=[...m.packs].sort(byExp),allBad=packs.length&&packs.every(p=>st(p.exp)==='bad'),dead=m.discard&&has(m,'bad');
+  const i=esc(id),n=esc(m.name),on=opened.has(id),packs=[...m.packs].sort(byExp),allBad=packs.length&&packs.every(p=>st(p.exp)==='bad'),dead=m.discard&&has(m,'bad'),muted=has(m,'bad')&&!nags(m);
   const near=!tag&&mode!=='all'?packs.find(p=>st(p.exp)===mode):null;
   return `<article class="${dead?'dead ':''}${on?'on':''}"><div class="head"><div><h3><button type="button" data-a="tog" data-id="${i}" data-k="t-${i}" aria-expanded="${on}">${n}${heb(m)}${m.dose?` <span>${esc(m.dose)}</span>`:''}</button></h3>${m.use?`<p class="use">${esc(m.use)}</p>`:''}</div><div class="side">${near&&!on?pill(near.exp):''}${CHEV}</div></div>${on?`<div class="more">
 ${packs.map(p=>{const k=esc(id+'-'+p.id),q=`data-id="${i}" data-p="${esc(p.id)}"`;return `<div><div class="pack">${pill(p.exp)}<span class="step"><button type="button" data-a="dec" ${q} data-k="d-${k}" aria-label="Убрать одну: ${n}">−</button><output>${p.qty} ${pl(p.qty,UNITS[p.unit])}</output><button type="button" data-a="inc" ${q} data-k="i-${k}" aria-label="Добавить одну: ${n}">+</button></span></div>${p.note?`<p class="note">${esc(p.note)}</p>`:''}</div>`}).join('')}
-${m.tag||m.discard?`<div class="tags">${m.discard?`<span class="tag x">${dead?(allBad?'Просрочено, выбросить':'Просроченное выбросить'):'После срока выбросить'}</span>`:''}${m.tag?`<button class="tag" type="button" data-a="tag" data-tag="${m.tag}">${TAGS[m.tag][0]}: не сочетать</button>`:''}</div>`:''}
-<button class="edit" type="button" data-a="edit" data-id="${i}" data-k="e-${i}" aria-label="Изменить: ${n}">Изменить</button></div>`:''}</article>`}
+${m.tag||m.discard||muted?`<div class="tags">${muted?'<span class="tag">Без напоминаний</span>':''}${m.discard?`<span class="tag x">${dead?(allBad?'Просрочено, выбросить':'Просроченное выбросить'):'После срока выбросить'}</span>`:''}${m.tag?`<button class="tag" type="button" data-a="tag" data-tag="${m.tag}">${TAGS[m.tag][0]}: не сочетать</button>`:''}</div>`:''}
+<div class="row"><button class="edit" type="button" data-a="edit" data-id="${i}" data-k="e-${i}" aria-label="Изменить: ${n}">Изменить</button>${has(m,'bad')?`<button class="edit" type="button" data-a="mute" data-id="${i}" data-k="n-${i}">${nags(m)?'Не напоминать':'Напоминать снова'}</button>`:''}</div></div>`:''}</article>`}
 
 function render(){
   const all=[...meds],bad=all.filter(([,m])=>has(m,'bad')).length,soon=all.filter(([,m])=>has(m,'soon')).length;
@@ -61,7 +61,7 @@ const packSum=p=>`${p.half?'<span class="exp bad">срок указан не п�
 function packRow(p,i,n){const y=new Date().getFullYear(),ys=[];for(let k=y-3;k<=y+10;k++)ys.push([String(k),String(k)]);const py=p.exp.slice(0,4);if(py&&!ys.some(a=>a[0]===py))ys.unshift([py,py]);
   return `<details class="pk" data-i="${i}"${p.open?' open':''}><summary>${packSum(p)}</summary><div class="pkf"><div class="two"><label>Месяц<select id="m${i}">${opt([['','не указан'],...MON.map((t,k)=>[String(k+1).padStart(2,'0'),String(k+1).padStart(2,'0')+', '+t])],p.exp.slice(5))}</select></label><label>Год<select id="y${i}">${opt([['','не указан'],...ys],py)}</select></label></div><div class="two"><label>Сколько<input id="n${i}" type="number" inputmode="numeric" min="1" max="999" value="${p.qty}"></label><label>Чего<select id="u${i}">${opt(Object.keys(UNITS).map(k=>[k,UNITS[k][2]]),p.unit)}</select></label></div><label>Заметка<input id="t${i}" maxlength="160" value="${esc(p.note)}"></label>${n>1?`<button type="button" class="link del" data-a="rmpack" data-i="${i}" style="justify-self:start">Убрать этот срок</button>`:''}</div></details>`}
 function readForm(){if(!draft)return;const m=draft.m;for(const[k,i]of[['name','fn'],['he','fh'],['dose','fd'],['use','fu'],['cat','fc'],['tag','ft']])m[k]=$(i).value;m.discard=$('fx').checked;
-  m.packs.forEach((p,i)=>{const a=$('m'+i).value,y=$('y'+i).value;p.half=!!a!==!!y;p.rawm=a;p.rawy=y;p.exp=a&&y?y+'-'+a:'';p.qty=Math.min(999,Math.max(1,parseInt($('n'+i).value)||1));p.unit=$('u'+i).value;p.note=$('t'+i).value.trim();p.open=document.querySelector(`.pk[data-i="${i}"]`).open})}
+  m.packs.forEach((p,i)=>{const a=$('m'+i).value,y=$('y'+i).value;p.half=!!a!==!!y;p.rawm=a;p.rawy=y;const was=p.exp;p.exp=a&&y?y+'-'+a:'';if(p.exp!==was)delete p.mute;p.qty=Math.min(999,Math.max(1,parseInt($('n'+i).value)||1));p.unit=$('u'+i).value;p.note=$('t'+i).value.trim();p.open=document.querySelector(`.pk[data-i="${i}"]`).open})}
 function drawForm(){const{id,m}=draft,y=document.querySelector('.fields')?.scrollTop||0;
   $('f').innerHTML=`<h2 id="dt" tabindex="-1" autofocus>${id?'Изменить лекарство':'Новое лекарство'}</h2><div class="fields">
 <label>Название<input id="fn" required maxlength="120" list="names" value="${esc(m.name)}"></label><datalist id="names">${id?'':[...meds.values()].map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><p class="hint" id="same"></p>
@@ -97,6 +97,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   else if(a==='mode'){mode=b.dataset.m;tag='';render()}
   else if(a==='reset'){mode='all';tag='';$('q').value='';render()}
   else if(a==='tag'){tag=b.dataset.tag;$('q').value='';render();$('bar').scrollIntoView()}
+  else if(a==='mute'&&m){const on=nags(m);if(save(id,setMute(m,on)))toast(on?`${m.name}: напоминаний об этом сроке не будет.`:`${m.name}: снова буду напоминать.`,on?()=>save(id,m):null)}
   else if(a==='edit'&&m)open(id);
   else if((a==='inc'||a==='dec')&&m){const n=structuredClone(m),p=n.packs.find(x=>x.id===b.dataset.p);if(!p)return;
     if(a==='inc'){p.qty++;save(id,n)}
