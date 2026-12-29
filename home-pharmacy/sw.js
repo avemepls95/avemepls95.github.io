@@ -1,5 +1,5 @@
 // Версию меняем при каждой публикации, чтобы телефон забрал новые файлы.
-const CACHE = "pharmacy-2026-12-28-1";
+const CACHE = "pharmacy-2026-12-29-1";
 const ASSETS = [
   "./",
   "index.html",

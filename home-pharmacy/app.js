@@ -60,8 +60,9 @@ const opt=(a,v)=>a.map(([k,t])=>`<option value="${esc(k)}"${k===v?' selected':''
 const packSum=p=>`${p.half?'<span class="exp bad">срок указан не полностью</span>':pill(p.exp)}<span class="cnt">${p.qty} ${pl(p.qty,UNITS[p.unit])}</span>${CHEV}${p.note?`<span class="note">${esc(p.note)}</span>`:''}`;
 function packRow(p,i,n){const y=new Date().getFullYear(),ys=[];for(let k=y-3;k<=y+10;k++)ys.push([String(k),String(k)]);const py=p.exp.slice(0,4);if(py&&!ys.some(a=>a[0]===py))ys.unshift([py,py]);
   return `<details class="pk" data-i="${i}"${p.open?' open':''}><summary>${packSum(p)}</summary><div class="pkf"><div class="two"><label>Месяц<select id="m${i}">${opt([['','не указан'],...MON.map((t,k)=>[String(k+1).padStart(2,'0'),String(k+1).padStart(2,'0')+', '+t])],p.exp.slice(5))}</select></label><label>Год<select id="y${i}">${opt([['','не указан'],...ys],py)}</select></label></div><div class="two"><label>Сколько<input id="n${i}" type="number" inputmode="numeric" min="1" max="999" value="${p.qty}"></label><label>Чего<select id="u${i}">${opt(Object.keys(UNITS).map(k=>[k,UNITS[k][2]]),p.unit)}</select></label></div><label>Заметка<input id="t${i}" maxlength="160" value="${esc(p.note)}"></label>${n>1?`<button type="button" class="link del" data-a="rmpack" data-i="${i}" style="justify-self:start">Убрать этот срок</button>`:''}</div></details>`}
-function readForm(){if(!draft)return;const m=draft.m;for(const[k,i]of[['name','fn'],['he','fh'],['dose','fd'],['use','fu'],['cat','fc'],['tag','ft']])m[k]=$(i).value;m.discard=$('fx').checked;
+function readForm(){if(!draft)return;const m=draft.m;for(const[k,i]of[['name','fn'],['he','fh'],['dose','fd'],['use','fu'],['cat','fc'],['tag','ft']])m[k]=$(i).value;m.discard=$('fx').checked;draft.mute=$('fm').checked;
   m.packs.forEach((p,i)=>{const a=$('m'+i).value,y=$('y'+i).value;p.half=!!a!==!!y;p.rawm=a;p.rawy=y;const was=p.exp;p.exp=a&&y?y+'-'+a:'';if(p.exp!==was)delete p.mute;p.qty=Math.min(999,Math.max(1,parseInt($('n'+i).value)||1));p.unit=$('u'+i).value;p.note=$('t'+i).value.trim();p.open=document.querySelector(`.pk[data-i="${i}"]`).open})}
+const expired=m=>m.packs.some(p=>st(p.exp)==='bad');
 function drawForm(){const{id,m}=draft,y=document.querySelector('.fields')?.scrollTop||0;
   $('f').innerHTML=`<h2 id="dt" tabindex="-1" autofocus>${id?'Изменить лекарство':'Новое лекарство'}</h2><div class="fields">
 <label>Название<input id="fn" required maxlength="120" list="names" value="${esc(m.name)}"></label><datalist id="names">${id?'':[...meds.values()].map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist><p class="hint" id="same"></p>
@@ -69,6 +70,7 @@ function drawForm(){const{id,m}=draft,y=document.querySelector('.fields')?.scrol
 <div class="two"><label>Дозировка<input id="fd" maxlength="60" placeholder="например, 500 мг" value="${esc(m.dose)}"></label><label>Раздел<select id="fc">${opt(CATS,m.cat)}</select></label></div>
 <label>От чего<input id="fu" maxlength="160" placeholder="например, боль, температура" value="${esc(m.use)}"></label>
 ${m.packs.map((p,i,a)=>packRow(p,i,a.length)).join('')}
+<label class="check" id="fml"${expired(m)?'':' hidden'}><input id="fm" type="checkbox"${draft.mute?' checked':''}>Не напоминать, что срок истёк</label>
 <button type="button" class="link" data-a="addpack" style="justify-self:start">Ещё пачка с другим сроком</button>
 <label>Не сочетать с похожими<select id="ft">${opt([['','нет'],...Object.entries(TAGS).map(([k,t])=>[k,t[0]])],m.tag)}</select></label>
 <label class="check"><input id="fx" type="checkbox"${m.discard?' checked':''}>После срока обязательно выбросить</label>
@@ -77,7 +79,7 @@ ${m.packs.map((p,i,a)=>packRow(p,i,a.length)).join('')}
 const twin=()=>draft&&!draft.id&&[...meds].find(([,m])=>norm(m.name)===norm($('fn').value)&&norm($('fn').value));
 function same(){$('same').textContent=twin()?'Такое лекарство уже есть. Новая пачка добавится в его карточку.':''}
 const blank=()=>({id:uid(),exp:'',qty:1,unit:'пачка',note:''});
-function open(id,d){draft=d||{id,m:id?structuredClone(meds.get(id)):{name:'',he:'',dose:'',cat:'other',use:'',tag:'',discard:false,packs:[{...blank(),open:true}]}};if(!draft.m.packs.length)draft.m.packs.push({...blank(),open:true});$('f').replaceChildren();drawForm();if(!$('dlg').open){lock();$('dlg').showModal()}
+function open(id,d){draft=d||{id,m:id?structuredClone(meds.get(id)):{name:'',he:'',dose:'',cat:'other',use:'',tag:'',discard:false,packs:[{...blank(),open:true}]}};if(!draft.m.packs.length)draft.m.packs.push({...blank(),open:true});draft.wasMute=draft.mute=expired(draft.m)&&!nags(draft.m);$('f').replaceChildren();drawForm();if(!$('dlg').open){lock();$('dlg').showModal()}
   // На телефоне клавиатура сразу закрыла бы половину окна, поэтому она появляется по нажатию на поле.
   if(!id&&!d&&matchMedia('(pointer:fine)').matches)$('fn').focus()}
 // Пока окно открыто, страница под ним закреплена, после закрытия возвращается на то же место.
@@ -114,12 +116,15 @@ $('add').onclick=()=>open('');
 $('q').oninput=()=>{tag='';render()};
 $('dlg').addEventListener('close',()=>{draft=null;unlock()});
 $('f').addEventListener('input',e=>{if(e.target.id==='fn')same();
-  const d=e.target.closest('.pk');if(d){readForm();d.firstElementChild.innerHTML=packSum(draft.m.packs[d.dataset.i])}});
+  const d=e.target.closest('.pk');if(d){readForm();d.firstElementChild.innerHTML=packSum(draft.m.packs[d.dataset.i]);$('fml').hidden=!expired(draft.m)}});
 // Поле с ошибкой в свёрнутой пачке браузер показать не может, пачка раскрывается.
 $('f').addEventListener('invalid',e=>{const d=e.target.closest('.pk');if(d)d.open=true},true);
 $('f').addEventListener('submit',e=>{e.preventDefault();const t=twin();readForm();const h=draft.m.packs.findIndex(p=>p.half);
   if(h>=0){$('same').textContent='Укажите и месяц, и год. Если срок неизвестен, оставьте оба поля пустыми.';document.querySelector(`.pk[data-i="${h}"]`).open=true;$((draft.m.packs[h].rawm?'y':'m')+h).focus();return}
-  const m=clean(draft.m);m.name=m.name.trim();m.he=m.he.trim();if(!m.name){$('fn').focus();return}
+  let m=clean(draft.m);
+  // Галочку не трогали: пометки отдельных пачек остаются как были.
+  if(draft.mute)m=setMute(m,true);else if(draft.wasMute)m=setMute(m,false);
+  m.name=m.name.trim();m.he=m.he.trim();if(!m.name){$('fn').focus();return}
   let id=draft.id;
   if(t){id=t[0];const o=addPacks(meds.get(id),m.packs);if(m.he&&!o.he)o.he=m.he;if(save(id,o)){shut();toast(`${o.name}: добавлено в карточку.`)}return}
   if(!id)id='m-'+uid();if(save(id,m)){shut();toast(`${m.name}: сохранено.`)}});
